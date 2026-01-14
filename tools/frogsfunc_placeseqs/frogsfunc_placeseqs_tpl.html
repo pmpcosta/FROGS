@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="author" content="Frederic Escudie - Genotoul/MIAT & Maria Bernard - SIGENAE/GABI & Olivier Rué - Migale/MaIAGE" />
+        <meta name="version" content="5.1.0" />
+        <meta name="copyright" content="Copyright (C) 2025 INRAE" />
+		<!-- JQUERY -->
+		<script type="text/javascript" src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+		<!-- ECHARTS -->
+		<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js"></script>
+		<!-- Bootstrap -->
+		<link rel="stylesheet" href="https://cdn.datatables.net/1.10.21/css/dataTables.bootstrap4.min.css">
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.6/dist/bootstrap-table.min.css">
+		<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+		<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+		<script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.6/dist/bootstrap-table.min.js"></script>
+		<!-- Extensions Export -->
+		<script src="https://cdn.jsdelivr.net/npm/tableexport.jquery.plugin@1.28.0/tableExport.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.6/dist/extensions/export/bootstrap-table-export.min.js"></script>
+		<!-- Font Awesome -->
+		<link href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
+		
+		###IMPORT_CSS###
+		
+		###IMPORT_JS_UTILS###
+
+		###IMPORT_JS_THEME###
+
+		<script type="text/javascript">
+			
+			var pieChart_Clusters;
+			var pieChart_Abundance;
+			var lineNSTIChart;
+			var pieChart_Clusters_options;
+			var pieChart_Abundance_options;
+			var lineNSTIChart_options;
+			var scatterChart;
+			var scatterChart_options;
+		
+			
+			/**
+			 Data from HTML
+			*/
+			var frogs_version = ###FROGS_VERSION### ;
+			var frogs_tool = ###FROGS_TOOL### ;
+			var detection_categories = ###DETECTION_CATEGORIES### ;
+			var detection_series = ###DETECTION_DATA### ;
+			var remove_info = ###REMOVE_DATA### ;
+
+			/////////// Line plot
+			var step_nsti = ###STEP_NSTI### ;
+			var series = [{
+				'name': "Nb ASV",
+				'data': ###CLUSTERS_SIZES###,
+				'yAxis': 1,
+			}, {
+				'name': "Nb sequences (ASV size)",
+				'data': ###ABUNDANCES_SIZES###
+			}];
+			var sum_series = new Array() ;
+
+			// Préparer les séries [x, y]
+			var myseries = [
+				{
+					name: 'ASVs',
+					type: 'line',
+					yAxisIndex: 1, // axe gauche
+					data: step_nsti.map((x, i) => series[0].data[i]),
+					itemStyle: { color: paletteColors10[CURRENT_THEME][0] },
+					lineStyle: { color: paletteColors10[CURRENT_THEME][0] }
+				},
+				{
+					name: 'Sequences',
+					type: 'line',
+					yAxisIndex: 0, // axe droit
+					data: step_nsti.map((x, i) => series[1].data[i]),
+					itemStyle: { color: paletteColors10[CURRENT_THEME][1] },
+					lineStyle: { color: paletteColors10[CURRENT_THEME][1] }
+				}
+			];
+			var y_axis_infos = [
+				{
+					type: 'value',
+					name: 'Sequences',
+					position: 'right',
+					alignTicks: true,
+					axisLabel: { formatter: '{value}' },
+					axisLine: {
+						show: true,
+						lineStyle: {
+							color: paletteColors10[CURRENT_THEME][1]
+						}
+					}
+				},
+				{
+					type: 'value',
+					name: 'ASVs',
+					position: 'left',
+					alignTicks: true,
+					axisLine: {
+						show: true,
+						lineStyle: {
+							color: paletteColors10[CURRENT_THEME][0]
+						}
+					},
+					axisLabel: { formatter: '{value}' }
+				}
+			];
+					    
+						 
+			 
+
+			 
+			
+
+			function nsti_ditrib_load(container_id) {
+				
+				
+				var lineNSTIChart_options = option = lineOptionDualY(
+					"NSTI distribution",
+					"NSTI value", step_nsti, y_axis_infos, myseries
+				);
+
+				// Initialisation ECharts
+				var chartDom = document.getElementById(container_id);
+				var lineNSTIChart = echarts.init(chartDom, CURRENT_THEME, { renderer: 'svg', height: 600 });
+				lineNSTIChart.setOption(lineNSTIChart_options);
+
+				// Redimensionnement
+				window.addEventListener('resize', () => lineNSTIChart.resize());
+			}
+
+			var nb_filtered_data = {
+					'Inserted': remove_info['nb_kept'],
+					'Removed': remove_info['nb_removed']
+			};
+			var abundance_filtered_data = {
+  					'Inserted': remove_info['abundance_kept'],
+  					'Removed': remove_info['abundance_removed']
+			};
+
+			var table_load = function(container_id) {
+				var table_categories = detection_categories.slice() ;
+				table_categories.unshift( "ASV name" );
+				var table_series = new Array();
+				for( var spl_idx = 0 ; spl_idx < detection_series.length ; spl_idx++ ){
+					var nb_by_step = detection_series[spl_idx]['data'].slice() ;
+					nb_by_step.unshift( detection_series[spl_idx]['name'] );
+					table_series.push( nb_by_step );
+				};
+
+				$('#' + container_id).append(
+					table("Distance to picrust2", table_categories, table_series)
+				);
+
+				$('#' + container_id + ' table').prop('id', 'my-table');
+				$('#my-table').bootstrapTable();
+			};
+
+			function scatter_nsti_load(container_id) {
+				// Préparer les séries ECharts
+				const alignmentData = detection_series.map(cluster => ({
+					name: cluster.name,
+					value: [
+							parseFloat(cluster.data[5]), // x : NSTI value
+							parseFloat(cluster.data[11].split(" ")[0]) // y : % identity
+						]
+				}));
+
+				const coverageData = detection_series.map(cluster => ({
+					name: cluster.name,
+					value:[
+							parseFloat(cluster.data[5]), // x : NSTI value
+							parseFloat(cluster.data[12].split(" ")[0]) // y : % coverage
+						]
+				}));
+
+				const mySeries = [
+					{
+						name: '% identity',
+						type: 'scatter',
+						symbolSize: 8,
+						data: alignmentData,
+						itemStyle: { color: hexToRgba(paletteColors10[CURRENT_THEME][0],0.5) }
+					},
+					{
+						name: '% coverage',
+						type: 'scatter',
+						symbol: 'diamond',
+						symbolSize: 8,
+						data: coverageData,
+						itemStyle: { color: hexToRgba(paletteColors10[CURRENT_THEME][1],0.5) }
+					}
+				];
+
+				// Récupérer les max pour calcul des pourcentages
+				/*
+				const maxIdentity = Math.max(...alignmentData.map(p => p[1]));
+				const maxCoverage = Math.max(...coverageData.map(p => p[1]));
+
+				// Options ECharts
+				const option = {
+					tooltip: {
+						trigger: 'axis',
+    					axisPointer: { type: 'cross' },
+						formatter: function(params) {
+							return `<b>${params.data.name}</b><br>${params.value[0]}, ${params.value[1]}%`;
+						},
+						backgroundColor: 'rgba(255,255,255,0.95)',
+						borderColor: '#ccc',
+						borderWidth: 1,
+						textStyle: { color: '#333' },
+						confine: true
+					},
+					title: {
+						//text: "NSTI vs %identity and %coverage between kept ASVs and their closest PICRUSt2 reference sequence",
+						textStyle: {fontWeight: 'normal'},
+					},
+					xAxis: {
+						type: 'value',
+						nameLocation: 'end',
+						name: 'NSTI value',
+						axisLine: { show: true },
+						splitLine: { show: false },
+						nameGap: 10
+					},
+					yAxis: {
+						type: 'value',
+						nameLocation: 'center',
+						name: 'alignment metrics (%)',
+						axisLine: { show: true },
+						splitLine: { show: true }
+					},
+					toolbox: {
+						feature: {
+							//dataView: { show: true, readOnly: false },
+							dataZoom: { title: { zoom: 'Zoom', back: 'Reset' } },
+							saveAsImage: { show: true }
+						}
+					},
+					series: mySeries,
+					legend: {
+						data: mySeries.map(s => s.name),
+						bottom: 10
+
+					}
+				};*/
+
+				// Initialisation ECharts
+				const chartDom = document.getElementById(container_id);
+				const scatterChart = echarts.init(chartDom, CURRENT_THEME, { renderer: 'svg', height: 600 });
+				var scatterChart_options = scatterOption("", mySeries, alignmentData, coverageData);
+				scatterChart.setOption(scatterChart_options);
+
+				// Redimensionnement auto
+				window.addEventListener('resize', () => scatterChart.resize());
+			}
+
+
+			
+
+
+			var summaryLoad = function(){
+				// Remove alert
+				$('#js-alert').remove();
+				document.getElementById("logo").src = "data:image/png;base64," + logoBase64;
+				$('#content').removeClass("hidden");
+				console.log(nb_filtered_data);
+				pieChart_Clusters_options = pieOption(nb_filtered_data['Inserted'], nb_filtered_data['Removed'], "Inserted", "Removed","ASVs","ASVs")
+				pieChart_Abundance_options = pieOption(abundance_filtered_data['Inserted'], abundance_filtered_data['Removed'], "Inserted", "Removed","Abundance","Sequences");
+				// Initialisation des graphiques avec ECharts
+				pieChart_Clusters = echarts.init(document.getElementById("nb-filtered"),CURRENT_THEME,{renderer: 'svg', height:600})
+				pieChart_Abundance = echarts.init(document.getElementById("abundance-filtered"),CURRENT_THEME,{renderer: 'svg', height:600})
+				pieChart_Clusters.setOption(pieChart_Clusters_options);
+				pieChart_Abundance.setOption(pieChart_Abundance_options);
+
+				// Table
+				table_load("details-table")
+
+				// NSTI graph
+				nsti_ditrib_load( "nsti-graph" );
+
+				// NSTI scatter
+				scatter_nsti_load("metrics-nsti-graph")
+				
+			}
+
+			function updateCharts(CURRENT_THEME) {
+				pieChart_Clusters = recreateChart(pieChart_Clusters, "nb-filtered", pieChart_Clusters_options, CURRENT_THEME, 600);
+				pieChart_Abundance = recreateChart(pieChart_Abundance, "abundance-filtered", pieChart_Abundance_options, CURRENT_THEME, 600);
+				
+				var myseries = [
+					{
+						name: 'ASVs',
+						type: 'line',
+						yAxisIndex: 0, // axe droit
+						data: step_nsti.map((x, i) => series[0].data[i]),
+						itemStyle: { color: paletteColors10[CURRENT_THEME][0] },
+						lineStyle: { color: paletteColors10[CURRENT_THEME][0] }
+					},
+					{
+						name: 'Sequences',
+						type: 'line',
+						yAxisIndex: 1, // axe gauche
+						data: step_nsti.map((x, i) => series[1].data[i]),
+						itemStyle: { color: paletteColors10[CURRENT_THEME][1] },
+						lineStyle: { color: paletteColors10[CURRENT_THEME][1] }
+					}
+				];
+				var y_axis_infos = [
+					{
+						type: 'value',
+						nameLocation: 'center',
+						name: 'Number of kept sequences',
+						position: 'left',
+						alignTicks: true,
+						axisLabel: { formatter: '{value}' },
+						axisLine: {
+							show: true,
+							lineStyle: {
+								color: paletteColors10[CURRENT_THEME][1]
+							}
+						}
+					},
+					{
+						type: 'value',
+						nameRotate: -90,
+						nameLocation: 'center',
+						name: 'Number of ketp ASVs',
+						position: 'right',
+						alignTicks: true,
+						axisLine: {
+							show: true,
+							lineStyle: {
+								color: paletteColors10[CURRENT_THEME][0]
+							}
+						},
+						axisLabel: { formatter: '{value}' }
+					}
+				];
+				var lineNSTIChart_options = lineOptionDualY(
+					"NSTI distribution",
+					"NSTI value", step_nsti, y_axis_infos, myseries
+				);
+				lineNSTIChart = recreateChart(lineNSTIChart, "nsti-graph", lineNSTIChart_options, CURRENT_THEME, 600);
+
+				const alignmentData = detection_series.map(cluster => ({
+					name: cluster.name,
+					value: [
+							parseFloat(cluster.data[5]), // x : NSTI value
+							parseFloat(cluster.data[11].split(" ")[0]) // y : % identity
+						]
+				}));
+
+				const coverageData = detection_series.map(cluster => ({
+					name: cluster.name,
+					value:[
+							parseFloat(cluster.data[5]), // x : NSTI value
+							parseFloat(cluster.data[12].split(" ")[0]) // y : % coverage
+						]
+				}));
+
+				const mySeries = [
+					{
+						name: '% identity',
+						type: 'scatter',
+						symbolSize: 8,
+						data: alignmentData,
+						itemStyle: { color: hexToRgba(paletteColors10[CURRENT_THEME][0],0.7) }
+					},
+					{
+						name: '% coverage',
+						type: 'scatter',
+						symbol: 'diamond',
+						symbolSize: 8,
+						data: coverageData,
+						itemStyle: { color: hexToRgba(paletteColors10[CURRENT_THEME][1],0.7) }
+					}
+				];
+				/*const option = {
+					tooltip: {
+						trigger: 'item',
+						formatter: function(params) {
+							return `<b>${params.data.name}</b><br>${params.value[0]}, ${params.value[1]}%`;
+						},
+						backgroundColor: 'rgba(255,255,255,0.95)',
+						borderColor: '#ccc',
+						borderWidth: 1,
+						textStyle: { color: '#333' },
+						confine: true
+					},
+					xAxis: {
+						type: 'value',
+						name: 'NSTI value',
+						axisLine: { show: true },
+						splitLine: { show: false }
+					},
+					yAxis: {
+						type: 'value',
+						nameLocation: 'center',
+						name: 'alignment metrics (%)',
+						axisLine: { show: true },
+						splitLine: { show: true }
+					},
+					series: mySeries,
+					grid: { left: 50, right: 50, top: 50, bottom: 50 },
+					legend: {
+						data: mySeries.map(s => s.name)
+					}
+				};*/
+
+				// Récupérer les max pour calcul des pourcentages
+				// const maxIdentity = Math.max(...alignmentData.map(p => p[1]));
+				// const maxCoverage = Math.max(...coverageData.map(p => p[1]));
+
+				//var scatterChart_options = option;
+				var scatterChart_options = scatterOption("", mySeries, alignmentData, coverageData);
+				scatterChart = recreateChart(scatterChart, "metrics-nsti-graph", scatterChart_options, CURRENT_THEME, 600);
+				
+			}
+			
+
+			
+
+			$(function () {
+				// Resize charts on window resize
+				window.addEventListener('resize', () => {
+					[pieChart_Clusters, pieChart_Abundance, lineNSTIChart].forEach(chart => {
+						if (chart) chart.resize();
+					});
+				});
+				
+				document.querySelectorAll('button[data-bs-toggle="tab"]').forEach(tab => {
+					tab.addEventListener('shown.bs.tab', function (e) {
+						setTimeout(() => {
+						if (pieChart_Clusters) pieChart_Clusters.resize();
+						if (pieChart_Abundance) pieChart_Abundance.resize();
+						}, 200);
+					});
+				});
+
+				$("#report-title").html("Place seqs report <i><small class='text-muted'>(" + frogs_tool + ", v" + frogs_version + ")<small></i>");
+
+				// Charger le résumé par défaut
+				summaryLoad();
+
+				// Default theme
+				update_theme(DEFAULT_THEME);
+				select = document.getElementById("themechoice");
+				select.options[1].disabled = true 
+
+			});
+		</script>
+	</head>
+		<body class="p-5">
+			<!-- Alert -->
+			<p id="js-alert" class="alert alert-warning">
+				javascript is needed to display data.<br />
+				If you are trying to view this data on galaxy, please contact your administrator to enable javascript or download the file for viewing.
+			</p>
+			<div class="container-fluid d-flex align-items-center mb-5">
+				<img id="logo" class="object-fit-contain me-3" style="height:180px;" src="data:image/png;base64," />
+				<h2 id="report-title" class="mb-0">Place seqs report</h2>
+			</div>
+		
+			<div class="d-flex justify-content-end">
+				<select id="themechoice" class="form-select form-select-sm" onchange="update_theme($(this).val())" style="width: auto;" aria-label="Default select example">
+				  <option selected disabled value="">Switch theme</option>
+				  <option value="DefaultTheme">Default</option>
+				  <option value="CoralTheme">Coral</option>
+				  <option value="GoldTheme">Gold</option>
+				  <option value="SteelTheme">Steel</option>
+				</select>
+			</div>
+
+			<!-- Tabs organization -->
+			<ul class="nav nav-tabs" id="myTab" role="tablist">
+				<li class="nav-item" role="presentation">
+				<button class="nav-link active" id="tab1-tab" data-bs-toggle="tab" data-bs-target="#tab1" type="button" role="tab">
+					Summary
+				</button>
+				</li>
+			</ul>
+
+			<!-- Content -->
+			<div class="tab-content" id="myTabContent">
+				<!-- TAB 1 -->
+				<div class="tab-pane fade show active p-3 border border-top-0" id="tab1" role="tabpanel">
+					<h2 class="pb-4 mt-4 mb-2 border-bottom">Insertion into the reference tree summary</h2>
+					<div class="row justify-content-center p-5">
+						<div id="insertion-summary">
+							<div class="row">
+								<div id="nb-filtered" class="col-md-6"></div> 
+								<div id="abundance-filtered" class="col-md-6"></div>
+							</div>
+						</div>
+					</div>
+					<h2 class="pb-4 mt-4 mb-2 border-bottom">Closest reference sequences for each ASV</h2>
+					<div id="details-table" class="col-md-12"></div>
+					<h2 class="pb-4 mt-4 mb-2 border-bottom">Number of ASVs according to the NSTI threshold</h2>
+					<div id="nsti-graph" style="width:90% ;margin:auto"></div>
+					<h2 class="pb-4 mt-4 mb-2 border-bottom">NSTI vs %identity and %coverage between kept ASVs and their closest PICRUSt2 reference sequence</h2>
+					<div id="metrics-nsti-graph" style="width:90% ;margin:auto"></div>
+				</div>
+			</div>
+
+		</body>
+	
+</html>

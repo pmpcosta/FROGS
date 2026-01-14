@@ -1,0 +1,298 @@
+---
+copyright: "Copyright (C) 2025 INRAE"
+license: "GNU General Public License"
+output: 
+  html_notebook:
+    code_folding: hide
+params:
+  # Path ASV abundance biom file
+  biomfile: 
+    value: x
+  # Path to sample metadata TSV file
+  samplefile:
+    value: x
+  # (optional) Path to ASVs tree NWK file
+  treefile:
+    value: x
+  # (optional) normalisation string option : TRUE or FALSE
+  normalisation:
+    value: x
+  # Path to phyloseq object store in Rdata file
+  outputRdata:
+    value: x
+  # List of taxonomic ranks names
+  ranks : 
+    value: x
+  # Path to the phyloseq-extend R functions : https://github.com/mahendra-mariadassou/phyloseq-extended, typically stored in FROGS/lib/external-lib
+  libdir:
+    value: x
+  version:
+    value: x
+  tool:
+    value: x
+---
+
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="author" content="Ta Thi Ngan - SIGENAE/GABI & Maria Bernard - SIGENAE/GABI" />
+<meta name="version" content="5.1.0" />
+<meta name="copyright" content="Copyright (C) 2025 INRAE" />
+
+```{r, echo=FALSE, results="asis"}
+CURRENT_DIR <- knitr::opts_knit$get("output.dir")
+if (is.null(CURRENT_DIR)) {
+  CURRENT_DIR <- getwd()
+}
+THEME_DIR <- normalizePath(
+  file.path(dirname(CURRENT_DIR), "static"),
+  winslash = "/",
+  mustWork = FALSE
+)
+
+js_theme_file <- normalizePath(
+  file.path(THEME_DIR, "js", "theme.js"),
+  winslash = "/",
+  mustWork = FALSE
+)
+
+lines <- readLines(js_theme_file, warn = FALSE)
+
+sep <- which(grepl("^//##", trimws(lines)))
+
+if (length(sep) < 2) {
+  stop("Tag not found in theme.js: '//##'")
+}
+
+js_code <- lines[(sep[1] + 1):(sep[2] - 1)]
+
+cat("<script>\n")
+cat(js_code, sep = "\n")
+cat("\n</script>")
+```
+
+<div style="display:flex; align-items:center; gap:15px; margin-bottom:20px;">
+  <img id="logo" src="data:image/png;base64," alt="FROGS logo" style="height:180px;">
+  <h1 style="margin:0;">Stat: Import data <i><span class="text-accent">(`r params$tool` v`r params$version`)</span></i></h1>
+</div>
+
+<script>
+
+$(function () {
+  update_logo(CURRENT_THEME);
+});
+
+
+</script>
+
+<style type="text/css">
+:root {
+			--frogsColor: #03A5A8; 
+			--frogsColorHover: hsl(from var(--frogsColor) h calc(s + 4) calc(l - 3) / 1);
+			--frogsPreColor: hsl(from var(--frogsColor) h s l / 0.1);
+		}
+.text-accent {
+  color: #595c5f;
+}
+.main-container{
+	max-width: 75% !important;
+}
+h1{
+	color: var(--frogsColor);
+}
+h2{
+	color: var(--frogsColor);
+}
+a {
+	color: var(--frogsColor);
+}
+a:hover{
+	color: var(--frogsColorHover);
+}
+.nav-pills > li.active > a, .nav-pills > li.active > a:focus{
+	color: #fff;
+	background-color: var(--frogsColor);
+	border-color: #dee2e6 #dee2e6 #fff;
+}
+.nav-pills > li.active > a:hover {
+	background-color: var(--frogsColorHover);
+}
+.button {
+    background-color: var(--frogsColor) ;
+    border          : none;
+    color           : white;
+    padding         : 5px 10px;
+    text-align      : center;
+    text-decoration : none;
+    display         : inline-block;
+    font-size       : 12px;
+    margin          : 4px 2px;
+    cursor          : pointer;
+    border-radius   : 8px;
+}
+h4 { 
+    display      : block;
+    font-size    : 1em;
+    margin-top   : 1.33em;
+    margin-bottom: 1.33em;
+    margin-left  : 0;
+    margin-right : 0;
+    font-weight  : bold;
+    color        : var(--frogsColor);
+}
+code.r{ /* Code block */
+  font-size: 11px;
+}
+pre{
+  font-size: 11px ;
+  background-color: var(--frogsPreColor) !important;
+}
+#themechoice{
+  border-radius: 0.25em;
+  background-color: white;
+  border: 1px solid #dee2e6;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: .375rem 2.25rem .375rem .75rem;
+}
+</style>
+ 
+```{r package_import, message=FALSE, warning=FALSE}
+
+## Import packages
+library(phyloseq)
+library(ggplot2)
+library(ape)
+
+## Settin variables
+  ## The ASV abundance matrix with taxonomy annotation file (biom format)
+  # biomfile <- ""
+
+  ## The sample metadata file(TSV format)
+  # samplefile <- ""
+
+  ## (optional) the ASV tree file (nwk format). Write "None" if you do not have any tree
+  # treefile <- ""
+
+  ## The ordered taxonomic levels stored in BIOM. Each level is separated by one space.
+  ## default : "Kingdom Phylum Class Order Family Genus Species"
+  # ranks <- ""
+
+  ## Do you want to normalise your data ? "True" or "False"
+  # normalisation <- ""
+
+## Create input and parameters dataframe
+  # params <- data.frame( "biomfile" = biomfile, "samplefile" = samplefile, "tree" = tree, "ranks" = ranks, "normalisation" = normalisation)
+
+
+## Import data
+biomfile <- params$biomfile
+data     <- import_biom(biomfile)
+sampledata <- read.csv(params$samplefile, sep = "\t", row.names = 1, check.names = FALSE)
+
+# if taxonomy starts with k__ it means that its Greengenes like format
+# import need to be done using parse_taxonomy_greengenes function
+# in this case user taxonomic rank names are ignored
+tax      <- tax_table(data)[[1]]
+if ((gregexpr('k__', tax))[[1]][1]>0) { 
+  cat("Warning : Taxonomic affiliations come from Greengenes database, user specified ranks names are ignored.")
+  data <- import_biom(biomfile, parseFunction = parse_taxonomy_greengenes)
+} else {
+## else, custumize rank name with the user specified ranks variable
+  new_rank <- as.list(strsplit(params$ranks, " ")[[1]])
+  colnames(tax_table(data)) <- new_rank
+}
+
+## add sample name to metadata, as SampleID variable
+sampledata$SampleID <- rownames(sampledata)
+sample_data(data) <- sampledata
+
+## add tree metadata if available
+if (params$treefile != "None"){
+  treefile <- read.tree(params$treefile)
+  phy_tree(data) <- treefile
+}
+
+## change de sample metadata order as in input samplefile
+for ( variable in sample_variables(data)){
+  variable.order = as.vector(unique(sampledata[,variable]))
+  sample_data(data)[,variable] <- factor(get_variable(data, variable),levels=variable.order)
+}
+
+## remove empty samples
+empty_samples <- sample_names(data)[which(sample_sums(data)==0)]
+sample_to_keep <- sample_names(data)[which(sample_sums(data)>0)]
+data <- prune_samples(sample_to_keep, data)
+
+empty_taxa <- taxa_names(data)[which(taxa_sums(data)==0)]
+taxa_to_keep <- taxa_names(data)[which(taxa_sums(data)>0)]
+data <- prune_taxa(taxa_to_keep, data)
+
+## abundance normalisation
+if(params$normalisation){ data <- rarefy_even_depth(data, rngseed = 1121983)}
+
+## save phyloseq object in Rdata file
+save(data, file=params$outputRdata)
+```
+
+# {.tabset .tabset-fade .tabset-pills}
+
+```{=html}
+<div class="row">
+  <div style="float:right">
+  <select id="themechoice"
+          class="form-select form-select-sm"
+          style="width: auto;"
+          onchange="update_theme_Rmd(this.value)"
+          aria-label="Switch theme">
+    <option selected disabled value="">Switch theme</option>
+    <option disabled value="DefaultTheme">Default</option>
+    <option value="CoralTheme">Coral</option>
+    <option value="GoldTheme">Gold</option>
+    <option value="SteelTheme">Steel</option>
+  </select>
+  </div>
+</div>
+```
+
+## Summary
+```{r summary}
+data
+if(length(empty_samples) > 0) {cat(paste('Remove empty samples: ', paste(empty_samples, collapse=",")))}
+if(length(empty_taxa) > 0) {cat(paste('Remove empty taxa: ', paste(empty_taxa, collapse=",")))}
+if(params$normalisation){cat(paste('Number of sequences in each sample after normalisation: ', head(sample_sums(data))[[1]]))}
+```
+
+## Ranks Names
+```{r ranks}
+cat(paste('Rank names : ',paste(rank_names(data),collapse=', ')))
+```
+
+## Sample metadata
+```{r sample}
+variables <- sample_variables(data)
+cat(paste('Sample variables: ', paste(variables, collapse=', ' )))
+
+for (var in variables){
+  cat(paste(var,': ',paste(levels(factor(get_variable(data, varName = var))),collapse=', '), '\n\n'))
+}
+```
+
+## Plot tree
+```{r tree, fig.width=10, fig.height=8}
+
+if(params$treefile!="None"){
+  p <- plot_tree(data, color=rank_names(data)[2]) + 
+          ggtitle(paste("Phylogenetic tree colored by", rank_names(data)[2])) + 
+          theme(plot.title = element_text(hjust = 0.5))
+  plot(p)
+}
+
+if(params$treefile=="None"){
+  cat("There is no phylogenetic tree in the object you have provided.")
+}
+```
+
+## Reproducibility token
+
+```{r session, echo=TRUE, eval=TRUE}
+sessioninfo::session_info()
+```

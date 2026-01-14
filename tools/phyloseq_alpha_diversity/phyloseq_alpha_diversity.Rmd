@@ -1,0 +1,363 @@
+---
+copyright: "Copyright (C) 2025 INRAE"
+license: "GNU General Public License"
+output: 
+  html_notebook:
+    code_folding: hide
+params:
+   phyloseq:
+      value: x
+   measures:
+      value: x
+   varExp:
+      value: x
+   fileAlpha:
+      value: x
+   libdir:
+      value: x
+   version:
+      value: x
+   tool:
+    value: x
+---
+
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="author" content="Ta Thi Ngan - SIGENAE/GABI & Maria Bernard - SIGENAE/GABI" />
+<meta name="version" content="5.1.0" />
+<meta name="copyright" content="Copyright (C) 2025 INRAE" />
+
+```{r, echo=FALSE, results="asis"}
+CURRENT_DIR <- knitr::opts_knit$get("output.dir")
+if (is.null(CURRENT_DIR)) {
+  CURRENT_DIR <- getwd()
+}
+THEME_DIR <- normalizePath(
+  file.path(dirname(CURRENT_DIR), "static"),
+  winslash = "/",
+  mustWork = FALSE
+)
+
+js_theme_file <- normalizePath(
+  file.path(THEME_DIR, "js", "theme.js"),
+  winslash = "/",
+  mustWork = FALSE
+)
+
+lines <- readLines(js_theme_file, warn = FALSE)
+
+sep <- which(grepl("^//##", trimws(lines)))
+
+if (length(sep) < 2) {
+  stop("Tag not found in theme.js: '//##'")
+}
+
+js_code <- lines[(sep[1] + 1):(sep[2] - 1)]
+
+cat("<script>\n")
+cat(js_code, sep = "\n")
+cat("\n</script>")
+```
+
+<div style="display:flex; align-items:center; gap:15px; margin-bottom:20px;">
+  <img id="logo" src="data:image/png;base64," alt="FROGS logo" style="height:180px;">
+  <h1 style="margin:0;">Stat: Alpha Diversity Visualisation<i><span class="text-accent">(`r params$tool` v`r params$version`)</span></i></h1>
+</div>
+
+<script>
+
+$(function () {
+  update_logo(CURRENT_THEME);
+});
+
+
+</script>
+
+
+<style type="text/css">
+:root {
+			--frogsColor: #03A5A8; 
+			--frogsColorHover: hsl(from var(--frogsColor) h calc(s + 4) calc(l - 3) / 1);
+			--frogsPreColor: hsl(from var(--frogsColor) h s l / 0.1);
+		}
+.text-accent {
+  color: #595c5f;
+}
+.main-container{
+	max-width: 75% !important;
+}
+h1{
+	color: var(--frogsColor);
+}
+h2{
+	color: var(--frogsColor);
+}
+a {
+	color: var(--frogsColor);
+}
+a:hover{
+	color: var(--frogsColorHover);
+}
+.nav-pills > li.active > a, .nav-pills > li.active > a:focus{
+	color: #fff;
+	background-color: var(--frogsColor);
+	border-color: #dee2e6 #dee2e6 #fff;
+}
+.nav-pills > li.active > a:hover {
+	background-color: var(--frogsColorHover);
+}
+.button {
+    background-color: var(--frogsColor) ;
+    border          : none;
+    color           : white;
+    padding         : 5px 10px;
+    text-align      : center;
+    text-decoration : none;
+    display         : inline-block;
+    font-size       : 12px;
+    margin          : 4px 2px;
+    cursor          : pointer;
+    border-radius   : 8px;
+}
+h4 { 
+    display      : block;
+    font-size    : 1em;
+    margin-top   : 1.33em;
+    margin-bottom: 1.33em;
+    margin-left  : 0;
+    margin-right : 0;
+    font-weight  : bold;
+    color        : var(--frogsColor);
+}
+code.r{ /* Code block */
+  font-size: 11px;
+}
+pre{
+  font-size: 11px ;
+  background-color: var(--frogsPreColor) !important;
+}
+.frogsversion{
+	position: absolute;
+	right: 5%;
+	color: var(--frogsColor);
+	font-style: italic;
+	font-size: smaller;
+	padding:8px;
+}
+.frogsversion > a{
+	border: none !important;
+	display: inline-block;
+}
+#themechoice{
+  border-radius: 0.25em;
+  background-color: white;
+  border: 1px solid #dee2e6;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: .375rem 2.25rem .375rem .75rem;
+}
+</style>
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, error= TRUE)
+```
+
+
+```{r import, message=FALSE, warning=FALSE}
+## Import packages
+library(phyloseq)
+library(ggplot2)
+library(vegan)
+source(file.path(params$libdir, "graphical_methods.R"))
+## Alternative to source all extra function from a github repo
+## source("https://raw.githubusercontent.com/mahendra-mariadassou/phyloseq-extended/master/load-extra-functions.R")
+
+## Setting variables
+  ## The Phyloseq object (format rdata)
+  # phyloseq <- ""
+
+  ## The experiment variable that you want to analyse
+  # varExp <- ""
+
+  ## "The alpha diversity indices to compute. Multiple indice may be indicated by separating them by a comma.
+  ## Available indices are : Observed, Chao1, Shannon, InvSimpson, Simpson, ACE, Fisher
+  # measures <- ""
+
+## Create input and parameters dataframe
+  # params <- data.frame( "phyloseq" = phylose, "measures" = measures, "varExp" = varExp)
+
+## Load data
+load(params$phyloseq)
+
+## Convert measures to list
+measures <- as.list(strsplit(params$measures, ",")[[1]])
+
+## Compute numeric values of alpha diversity indices
+alpha.diversity <- estimate_richness(data, measures = measures)
+
+## Export diversity indices to text file
+write.table(alpha.diversity, params$fileAlpha, sep="\t", quote = FALSE, col.names = NA)
+```
+
+# {.tabset .tabset-fade .tabset-pills}
+
+```{=html}
+<div class="row">
+  <div style="float:right">
+  <select id="themechoice"
+          class="form-select form-select-sm"
+          style="width: auto;"
+          onchange="update_theme_Rmd(this.value)"
+          aria-label="Switch theme">
+    <option selected disabled value="">Switch theme</option>
+    <option disabled value="DefaultTheme">Default</option>
+    <option value="CoralTheme">Coral</option>
+    <option value="GoldTheme">Gold</option>
+    <option value="SteelTheme">Steel</option>
+  </select>
+  </div>
+</div>
+```
+
+## Richness plot
+```{r richness, fig.width=10, fig.height=8, warning=FALSE}
+p <- plot_richness(data, x = params$varExp, color = params$varExp, measures = measures) + ggtitle(paste("Alpha diversity distribution by", params$varExp))+ theme(plot.title = element_text(hjust = 0.5))
+plot(p)
+```
+
+## Richness plot with boxplot
+```{r richnessBoxplot, fig.width=10, fig.height=8, message=FALSE, warning=FALSE}
+p <- p + geom_boxplot(alpha = 0.2) +
+         geom_point()+ theme_grey() +
+         theme(axis.text.x = element_text(angle=90, hjust=0.5)) +
+         theme(plot.title = element_text(hjust = 0.5))
+plot(p)
+```
+
+## Alpha Diversity Indice Anova Analysis
+```{r anova}
+anova_data <- cbind(sample_data(data), alpha.diversity)
+anova_data$Depth <- sample_sums(data)
+
+variables <- paste(sep=" + ", "Depth", params$varExp )
+
+## Perform ANOVA on observed richness, which effects are significant
+for (m in measures){
+    f <- paste(m," ~ ", variables)
+    cat(sep = "", "###############################################################\n#Perform ANOVA on ",m,", which effects are significant\nanova.",m," <-aov( ",f,", anova_data)\nsummary(anova.",m,")\n")
+    anova_res <- aov( as.formula(f), anova_data)
+    res <- summary(anova_res)
+    print(res)
+    cat("\n\n")
+}
+```
+
+## Rarefaction curves
+```{r rarefaction, message=FALSE}
+##code of Mahendra Mariadassou, INRA
+
+## Import additionnal packages
+# library(parallel)
+
+## Rarefaction curve, ggplot style (additionnal phyloseq-extend function, not yet released)
+ggrare <- function(physeq, step = 10, label = NULL, color = NULL, plot = TRUE, parallel = FALSE, se = TRUE) {
+    ## Args:
+    ## - physeq: phyloseq class object, from which abundance data are extracted
+    ## - step: Step size for sample size in rarefaction curves
+    ## - label: Default `NULL`. Character string. The name of the variable
+    ##          to map to text labels on the plot. Similar to color option
+    ##          but for plotting text.
+    ## - color: (Optional). Default ‘NULL’. Character string. The name of the
+    ##          variable to map to colors in the plot. This can be a sample
+    ##          variable (among the set returned by
+    ##          ‘sample_variables(physeq)’ ) or taxonomic rank (among the set
+    ##          returned by ‘rank_names(physeq)’).
+    ##
+    ##          Finally, The color scheme is chosen automatically by
+    ##          ‘link{ggplot}’, but it can be modified afterward with an
+    ##          additional layer using ‘scale_color_manual’.
+    ## - color: Default `NULL`. Character string. The name of the variable
+    ##          to map to text labels on the plot. Similar to color option
+    ##          but for plotting text.
+    ## - plot:  Logical, should the graphic be plotted.
+    ## - parallel: should rarefaction be parallelized (using parallel framework)
+    ## - se:    Default TRUE. Logical. Should standard errors be computed. 
+    ## require vegan
+    x <- as(otu_table(physeq), "matrix")
+    if (taxa_are_rows(physeq)) { x <- t(x) }
+
+    ## This script is adapted from vegan `rarecurve` function
+    tot <- rowSums(x)
+    S   <- rowSums(x > 0)
+    nr  <- nrow(x)
+
+    rarefun <- function(i) {
+        # cat(paste("rarefying sample", rownames(x)[i]), sep = "\n")
+        n <- seq(1, tot[i], by = step)
+        if (n[length(n)] != tot[i]) {
+            n <- c(n, tot[i])
+        }
+        y <- rarefy(x[i, ,drop = FALSE], n, se = se)
+        if (nrow(y) != 1) {
+	    rownames(y) <- c(".S", ".se")
+            return(data.frame(t(y), Size = n, Sample = rownames(x)[i]))
+        } else {
+            return(data.frame(.S = y[1, ], Size = n, Sample = rownames(x)[i]))
+        }
+    }
+    if (parallel) {
+        out <- mclapply(seq_len(nr), rarefun, mc.preschedule = FALSE)
+    } else {
+        out <- lapply(seq_len(nr), rarefun)
+    }
+    df <- do.call(rbind, out)
+    
+    ## Get sample data 
+    if (!is.null(sample_data(physeq, FALSE))) {
+        sdf <- as(sample_data(physeq), "data.frame")
+        sdf$Sample <- rownames(sdf)
+        data <- merge(df, sdf, by = "Sample")
+        labels <- data.frame(x = tot, y = S, Sample = rownames(x))
+        labels <- merge(labels, sdf, by = "Sample")
+    }
+    
+    ## Add, any custom-supplied plot-mapped variables
+    if( length(color) > 1 ){
+        data$color <- color
+        names(data)[names(data)=="color"] <- deparse(substitute(color))
+        color <- deparse(substitute(color))
+    }
+    if( length(label) > 1 ){
+        labels$label <- label
+        names(labels)[names(labels)=="label"] <- deparse(substitute(label))
+        label <- deparse(substitute(label))
+    }
+    
+    p <- ggplot(data = data, aes_string(x = "Size", y = ".S", group = "Sample", color = color))
+    p <- p + labs(x = "Sample Size", y = "ASV Richness")
+    if (!is.null(label)) {
+        p <- p + geom_text(data = labels, aes_string(x = "x", y = "y", label = label, color = color),
+                           size = 4, hjust = 0)
+    }
+    p <- p + geom_line()
+    if (se) { ## add standard error if available
+        p <- p + geom_ribbon(aes_string(ymin = ".S - .se", ymax = ".S + .se", color = NULL, fill = color), alpha = 0.2)
+    }
+    if (plot) {
+        plot(p)
+    }
+    invisible(p)
+}
+
+rare.level <- sample_sums(data)[[1]]
+facet <- paste('facet_wrap(~',params$varExp,')')
+
+p <- ggrare(data, step = 500, color = params$varExp, plot = FALSE) + 
+        geom_vline(xintercept = rare.level, color = "gray60") + eval(parse(text = facet))
+plot(p)
+```
+
+## Reproducibility token
+
+```{r session, echo=TRUE, eval=TRUE}
+sessioninfo::session_info()
+```

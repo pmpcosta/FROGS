@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+
+<html>
+	<head>
+		<title>FROGS Normalisation</title>
+		<meta charset="UTF-8" />
+		<meta name="author" content="Frederic Escudie - Genotoul/MIAT & Maria Bernard - SIGENAE/GABI & Olivier Rué - Migale/MaIAGE" />
+        <meta name="version" content="5.1.0" />
+        <meta name="copyright" content="Copyright (C) 2025 INRAE" />
+		<!-- JQUERY -->
+		<script type="text/javascript" src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+		<!-- ECHARTS -->
+		<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js"></script>
+		<!-- Bootstrap -->
+		<link rel="stylesheet" href="https://cdn.datatables.net/1.10.21/css/dataTables.bootstrap4.min.css">
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.6/dist/bootstrap-table.min.css">
+		<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+		<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+		<script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.6/dist/bootstrap-table.min.js"></script>
+		<!-- Extensions Export -->
+		<script src="https://cdn.jsdelivr.net/npm/tableexport.jquery.plugin@1.28.0/tableExport.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/bootstrap-table@1.22.6/dist/extensions/export/bootstrap-table-export.min.js"></script>
+		<!-- Font Awesome -->
+		<link href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
+		
+		###IMPORT_CSS###
+		
+		###IMPORT_JS_UTILS###
+
+		###IMPORT_JS_THEME###
+
+		<script type="text/javascript">
+			
+			var pieChart_Clusters;
+			var pieChart_Abundance;
+
+			function updateCharts(CURRENT_THEME) {
+				pieChart_Clusters = recreateChart(pieChart_Clusters, "nb-filtered", pieChart_Clusters_options, CURRENT_THEME, 600);
+				pieChart_Abundance = recreateChart(pieChart_Abundance, "abundance-filtered", pieChart_Abundance_options, CURRENT_THEME, 600);
+			}
+			
+			
+			/**
+			 Data from HTML
+			*/
+			var categories = ###DATA_CATEGORIES### ;
+			var del_categories = ###DELETE_CATEGORIES### ;
+			var series_by_sample = ###DATA_SERIES### ;
+			var del_by_sample = ###DELETE_SERIES### ;
+			var remove_info = ###REMOVE_DATA### ;
+			var frogs_version = ###FROGS_VERSION### ;
+			var frogs_tool = ###FROGS_TOOL### ;
+			
+			console.log(categories)
+			console.log(del_categories)
+
+			var summaryLoad = function(){
+				// Remove alert
+				$('#js-alert').remove();
+				document.getElementById("logo").src = "data:image/png;base64," + logoBase64;
+				$('#content').removeClass("hidden");
+								
+			 	// Display chimera remove data
+				var nb_filtered_data = [
+					['Kept', remove_info['nb_kept']],
+					['Removed', remove_info['nb_removed']]
+				];
+				console.log(nb_filtered_data);
+				var abundance_filtered_data = [
+  					['Kept', remove_info['abundance_kept']],
+  					['Removed', remove_info['abundance_removed']]
+  				];
+				pieChart_Clusters_options = pieOption(remove_info['nb_kept'], remove_info['nb_removed'], "Kept", "Removed","ASVs","ASVs")
+				pieChart_Abundance_options = pieOption(remove_info['abundance_kept'], remove_info['abundance_removed'], "Kept", "Removed","Abundance","Sequences");
+				// Initialisation des graphiques avec ECharts
+				pieChart_Clusters = echarts.init(document.getElementById("nb-filtered"),CURRENT_THEME,{renderer: 'svg', height:600})
+				pieChart_Abundance = echarts.init(document.getElementById("abundance-filtered"),CURRENT_THEME,{renderer: 'svg', height:600})
+				pieChart_Clusters.setOption(pieChart_Clusters_options);
+				pieChart_Abundance.setOption(pieChart_Abundance_options);
+				
+				// --- Copie des catégories principales ---
+				var table_categories = categories.slice();
+				var table_del_categories = del_categories.slice();
+
+				// --- Ajoute le titre de la première colonne ---
+				table_categories.unshift("Sample name");
+				table_del_categories.unshift("Sample name");
+
+				// --- Construit les séries de données ---
+				var table_series = [];
+				for (var spl_idx = 0; spl_idx < series_by_sample.length; spl_idx++) {
+				var nb_by_step = series_by_sample[spl_idx]['data'].slice();
+				nb_by_step.unshift(series_by_sample[spl_idx]['name']);
+				table_series.push(nb_by_step);
+				}
+
+				// --- Construit les séries supprimées (si existantes) ---
+				var table_del_series = [];
+				if (del_by_sample.length === 0) {
+				document.getElementById('filter-delete').style.display = "none";
+				} else {
+				for (var spl_idx = 0; spl_idx < del_by_sample.length; spl_idx++) {
+					var nb_by_step = del_by_sample[spl_idx]['data'].slice();
+					nb_by_step.unshift(del_by_sample[spl_idx]['name']);
+					table_del_series.push(nb_by_step);
+				}
+				}
+
+				// --- Affiche le tableau principal ---
+				$('#filter-log-table').append(
+				table("Kept sequences by sample", table_categories, table_series)
+				);
+				$('#filter-log-table table').prop('id', 'kept-table');
+				$('#kept-table').bootstrapTable();
+
+				// --- Affiche le tableau des supprimés (si existant) ---
+				if (table_del_series.length > 0) {
+				$('#filter-delete').append(
+					table("Normalisation summary by sample", table_del_categories, table_del_series)
+				);
+				$('#filter-delete table').prop('id', 'removed-table');
+				$('#removed-table').bootstrapTable();
+				}
+
+				
+			}
+			
+			$(function () {
+				
+				// Resize charts on window resize
+				window.addEventListener('resize', () => {
+					[pieChart_Clusters, pieChart_Abundance].forEach(chart => {
+						if (chart) chart.resize();
+					});
+				});
+				
+				document.querySelectorAll('button[data-bs-toggle="tab"]').forEach(tab => {
+					tab.addEventListener('shown.bs.tab', function (e) {
+						setTimeout(() => {
+						if (pieChart_Clusters) pieChart_Clusters.resize();
+						if (pieChart_Abundance) pieChart_Abundance.resize();
+						}, 200);
+					});
+				});
+
+				$("#report-title").html("Normalisation report <i><small class='text-muted'>(" + frogs_tool + ", v" + frogs_version + ")<small></i>");
+
+				// Charger le résumé par défaut
+				summaryLoad();
+
+				const tabEl = document.querySelectorAll('button[data-bs-toggle="tab"]');
+				tabEl.forEach(tab => {
+					tab.addEventListener('shown.bs.tab', function (event) {
+						const target = event.target.getAttribute("data-bs-target");
+						if (target === "#tab2") {
+							cluster_distrib_load();
+						}
+						if (target === "#tab3") {
+							sample_table_load('samples-distrib-table');
+						}
+						
+
+					});
+				});
+				// Default theme
+				update_theme(DEFAULT_THEME);
+				select = document.getElementById("themechoice");
+				select.options[1].disabled = true 
+
+			});
+
+			
+		</script>
+	</head>
+	<body class="p-5">
+		<!-- Alert -->
+		<p id="js-alert" class="alert alert-warning">
+			javascript is needed to display data.<br />
+			If you are trying to view this data on galaxy, please contact your administrator to enable javascript or download the file for viewing.
+		</p>
+		<div class="container-fluid d-flex align-items-center mb-5">
+			<img id="logo" class="object-fit-contain me-3" style="height:180px;" src="data:image/png;base64," />
+			<h2 id="report-title" class="mb-0">Normalisation report</h2>
+		</div>
+	
+		<div class="d-flex justify-content-end">
+			<select id="themechoice" class="form-select form-select-sm" onchange="update_theme($(this).val())" style="width: auto;" aria-label="Default select example">
+			  <option selected disabled value="">Switch theme</option>
+			  <option value="DefaultTheme">Default</option>
+			  <option value="CoralTheme">Coral</option>
+			  <option value="GoldTheme">Gold</option>
+			  <option value="SteelTheme">Steel</option>
+			</select>
+		</div>
+
+		<!-- Tabs organization -->
+		<ul class="nav nav-tabs" id="myTab" role="tablist">
+			<li class="nav-item" role="presentation">
+			  <button class="nav-link active" id="tab1-tab" data-bs-toggle="tab" data-bs-target="#tab1" type="button" role="tab">
+				Summary
+			  </button>
+			</li>
+		</ul>
+
+		<!-- Content -->
+		<div class="tab-content" id="myTabContent">
+			<!-- TAB 1 -->
+			<div class="tab-pane fade show active p-3 border border-top-0" id="tab1" role="tabpanel">
+			  	<div class="" id="summary">
+					<div id="filter-summary">
+						<div class="row">
+							<div id="nb-filtered" class="col-md-6"></div> 
+							<div id="abundance-filtered" class="col-md-6"></div>
+						</div>
+					</div>
+					<div id="filter-log">
+						<h2 class="pb-4 mt-4 mb-2 border-bottom">Normalisation summary by sample</h2>
+						<div id="filter-log-table" class="col-md-12">
+						</div>
+					</div>
+					<div id="filter-delete">
+						<h2 class="pb-2 mt-4 mb-2 border-bottom"></h2>
+					</div>
+				</div>
+			</div>
+		</div>
+
+	</body>
+	
+</html>
