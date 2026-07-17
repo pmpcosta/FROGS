@@ -21,4 +21,4 @@ fi
     --closests-ref test/25-frogsfunc_placeseqs_closests_ref_sequences.txt \
     --output-marker-copy test/25-frogsfunc_marker_copy_per_asv.tsv \
     --html test/25-frogsfunc_placeseqs_summary.html \
-    --log-file test/25-frogsfunc_placeseqs.log
+    --log-file test/25-frogsfunc_placeseqs.log --debug
