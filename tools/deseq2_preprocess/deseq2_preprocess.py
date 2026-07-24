@@ -43,7 +43,7 @@ class Rscript(Cmd):
     @see: http://rmarkdown.rstudio.com/
           https://joey711.github.io/phyloseq/
     """
-    def __init__(self, analysis, data, var, function_table, samplefile, out, stderr ):
+    def __init__(self, analysis, data, var, function_table, samplefile, out ):
         """
         @param analysis: [str] ASV or FUNCTION: Type of analysis to be done.
         @param data : [str] [ASV]: The path of one phyloseq-class object in Rdata file.
@@ -51,7 +51,6 @@ class Rscript(Cmd):
         @param function_table: [str] [FUNCTION]: Path to function prediction abundances table from FROGSFUNC function step.
         @param samplefile: [str]: [FUNCTION]: Path to metadata samplefile.
         @param out  : [str] Path to Rdata file storing DESeq2 prepreocessing step.
-        @param stderr  : [str] Path to stderr output file
         """ 
         rcode = os.path.join(BIN_DIR, "deseq2_preprocess.R")
         if analysis == "ASV":
