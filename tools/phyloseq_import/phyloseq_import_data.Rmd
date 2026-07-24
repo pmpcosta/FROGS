@@ -216,7 +216,7 @@ for ( variable in sample_variables(data)){
   sample_data(data)[,variable] <- factor(get_variable(data, variable),levels=variable.order)
 }
 
-## remove empty samples
+## remove empty samples/taxa
 empty_samples <- sample_names(data)[which(sample_sums(data)==0)]
 sample_to_keep <- sample_names(data)[which(sample_sums(data)>0)]
 data <- prune_samples(sample_to_keep, data)

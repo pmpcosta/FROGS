@@ -62,7 +62,7 @@ class Rscript(Cmd):
         Cmd.__init__( self,
                       'deseq2_preprocess.R',
                       'Construct DESeq2 object from a Phyloseq one.',
-                      ' --analysis ' + analysis + ' --var ' + var + ' --outRdata ' + out + opt + ' 2> ' + stderr,
+                      ' --analysis ' + analysis + ' --var ' + var + ' --outRdata ' + out + opt,
                       '--version')       
                        
     def get_version(self):
@@ -126,6 +126,31 @@ def formate_abundances_file( in_tsv, out_tsv):
             df[column] = df[column].round(0).astype(int)
     df.to_csv(out_tsv, sep="\t", index=False)
 
+def check_sample_compatibility(func_biom_file, sample_metadata_tsv, log_file):
+    """
+    @summary: Check sample names compatibility between input biom and sample metadata file
+    @param func_biom_file: [str] Path to biom file of function abundances from frogsfunc_functions.py step.
+    @param sample_metadata_tsv: [str] Path to sample_metadata_tsv of metadata
+    @param log_file: [str] log file.
+    @raise: Exception if there is more samples in sample_metadata.
+    @raise: Warning if more samples in abundance file than in sample_metadata : supplementary samples will be excluded
+            this is the default behavior of phyloseq import function.
+    """
+    sample_metadata_list = set()
+    FH_in = open(sample_metadata_tsv)
+    FH_in.readline()
+    for line in FH_in:
+        sample_metadata_list.add(line.split()[0]) 
+
+    biom = BiomIO.from_json(func_biom_file)
+    biom_sample_list = set([name for name in biom.get_samples_names()])
+    sample_metadata_spec = sample_metadata_list.difference(biom_sample_list) 
+    sample_biom_spec = biom_sample_list.difference(sample_metadata_list)
+    if len(sample_biom_spec) > 0 :
+        Logger.static_write(log_file, "# WARNING : " + str(len(sample_biom_spec)) + " samples from your biom file are not present in your sample metadata file. They will be excluded from further analysis \n\t" + "; ".join(sample_biom_spec) + "\n\n")
+    if len(sample_metadata_spec) > 0 :
+        raise_exception( Exception( "\n\n#ERROR : " + str(len(sample_metadata_spec)) + " among " + str(len(sample_metadata_list)) + " samples from your sample metadata file are not present in your biom file:\n\t" + "; ".join(sample_metadata_spec) + "\nPlease give a sample metadata file that fits your abundance biom file\n\n"))
+
 ##################################################################################################################################################
 #
 # MAIN
@@ -165,16 +190,17 @@ if __name__ == "__main__":
     Logger.static_write(args.log_file, "## Application\nSoftware :" + sys.argv[0] + " (version : " + str(__version__) + ")\nCommand : " + " ".join(sys.argv) + "\n\n")
 
     # Check for ASV input
-    data = args.phyloseq_rdata
-    if args.analysis_type == "ASV" and data is None:
-        parser.error("\n\n#ERROR : --data is required for ASVs analysis. ")
-    elif args.analysis_type == "ASV":
-        data=os.path.abspath(args.phyloseq_rdata)
+    data = ""
+    if args.analysis_type == "ASV" :
+        if args.phyloseq_rdata is None:
+            parser.error("\n\n#ERROR : --data is required for ASVs analysis. ")
+        else :
+            data=os.path.abspath(args.phyloseq_rdata)
 
     # Check for FUNCTION input
     if args.analysis_type == "FUNCTION":
         if args.input_functions_abund is None or args.sample_metadata_tsv is None:
-            parser.error("\n\n#ERROR : --input-functions and --samplefile both required for FROGSFUNC analysis.\n\n")
+            parser.error("\n\n#ERROR : --input-functions and --samplefile are both required for FROGSFUNC analysis.\n\n")
 
     # Adapt default output file name
     if args.output_deseq_rdata is None:
@@ -195,30 +221,15 @@ if __name__ == "__main__":
         Tsv2biom(tmp_function_abund_tostd, tmp_function_abundances_biom).submit( args.log_file)
 
         # check sample names compatibility between input biom and sample metadata file
-        #       - if more samples in abundance file than in sample_metadata ==> ok supplementary samples will be excluded
-        #       - if more samples in sample_metadata ==> Error 
-        #       - this is the default behavior of phyloseq (and check in phyloseq_import)
-        
-        sample_metadata_list = set()
-        FH_in = open(args.sample_metadata_tsv)
-        FH_in.readline()
-        for line in FH_in:
-            sample_metadata_list.add(line.split()[0]) 
+        check_sample_compatibility(tmp_function_abundances_biom, args.sample_metadata_tsv, args.log_file)   
 
-        biom = BiomIO.from_json(tmp_function_abundances_biom)
-        biom_sample_list = set([name for name in biom.get_samples_names()])
-        sample_metadata_spec = sample_metadata_list.difference(biom_sample_list) 
-        sample_biom_spec = biom_sample_list.difference(sample_metadata_list)
-        if len(sample_biom_spec) > 0 :
-            Logger.static_write(args.log_file, "# WARNING : " + str(len(sample_biom_spec)) + " samples from your biom file are not present in your sample metadata file. They will be excluded from further analysis \n\t" + "; ".join(sample_biom_spec) + "\n\n")
-        if len(sample_metadata_spec) > 0 :
-           raise_exception( Exception( "\n\n#ERROR : " + str(len(sample_metadata_spec)) + " among " + str(len(sample_metadata_list)) + " samples from your sample metadata file are not present in your biom file:\n\t" + "; ".join(sample_metadata_spec) + "\nPlease give a sample metadata file that fits your abundance biom file\n\n"))
-
+        # create phyloseq object from biom and sample metadata file
         ranks = " ".join(['Level_4', 'Level_3', 'Level_2', 'Level_1'])
         phyloseq_log = tmpFiles.add( "phyloseq_import.log")
         phyloseq_html = tmpFiles.add( "phyloseq_import.nb.html")
         PhyloseqImport(tmp_function_abundances_biom, args.sample_metadata_tsv, ranks, args.output_phyloseq_rdata, phyloseq_html, phyloseq_log).submit( args.log_file)
 
+    # launch Rscript to generate dataframe of DESEq2 from a phyloseq object in RData file
     try:
         R_stderr = tmpFiles.add("R.stderr")
         Rscript(args.analysis_type, data, args.var_exp, args.input_functions_abund, args.sample_metadata_tsv, out_Rdata, R_stderr).submit(args.log_file)
