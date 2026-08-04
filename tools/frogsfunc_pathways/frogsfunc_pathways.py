@@ -12,32 +12,18 @@ import sys
 import json
 import argparse
 
+# Locate FROGS 'lib' (dev tree or deployed layout) then delegate every
+# directory resolution (PATH, PYTHONPATH, BIN/LIB/LIBR/THEME/APP) to frogsUtils.
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-# PATH: executable
-BIN_DIR = os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "libexec"))
-os.environ['PATH'] = BIN_DIR + os.pathsep + os.environ['PATH'] 
-# PYTHONPATH
-LIB_DIR = os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "lib"))
-sys.path.append(LIB_DIR) 
-if os.getenv('PYTHONPATH') is None: os.environ['PYTHONPATH'] = LIB_DIR 
-else: os.environ['PYTHONPATH'] = os.environ['PYTHONPATH'] + os.pathsep + LIB_DIR
-# THEME
-THEME_DIR = os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "static"))
-if not os.path.exists(THEME_DIR):
-    THEME_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.dirname(CURRENT_DIR)), "static"))
-	
-if os.getenv('DESCRIPTION_FILE'):
-   DESCRIPTION_FILE=os.environ['DESCRIPTION_FILE']  
-else:
-   DESCRIPTION_FILE=os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "frogsfunc_suppdata/pathways_description_file.txt.gz"))
-if os.getenv('PATHWAYS_HIERARCHY_FILE'):
-	
-   PATHWAYS_HIERARCHY_FILE =os.environ['PATHWAYS_HIERARCHY_FILE']  
-else:
-   PATHWAYS_HIERARCHY_FILE =os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "frogsfunc_suppdata/pathways_hierarchy.tsv"))
+for _lib in (os.path.join(os.path.dirname(CURRENT_DIR), "lib"),
+             os.path.join(os.path.dirname(os.path.dirname(CURRENT_DIR)), "lib")):
+    if os.path.isdir(_lib):
+        sys.path.append(_lib)
+        break
 
-#import frogs
 from frogsUtils import *
+_env = set_frogs_env(__file__)
+THEME_DIR = _env['THEME_DIR']
 from frogsSequenceIO import * 
 from frogsBiom import BiomIO
 

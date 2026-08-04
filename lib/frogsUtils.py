@@ -30,6 +30,67 @@ import subprocess
 from contextlib import contextmanager
 from subprocess import Popen, PIPE
 
+def find_frogs_dir(start_dir):
+    """
+    @summary: Returns the FROGS root directory, i.e. the nearest ancestor of
+              start_dir (start_dir included) that holds both a 'lib' and a
+              'libexec' sub-directory. This works for every layout: the dev
+              tree (tools/<tool>/) as well as the deployed one (app/, libexec/).
+    @param start_dir: [str] Directory to start the upward search from.
+    @return: [str] The FROGS root absolute path (fallback: parent of start_dir).
+    """
+    probe = os.path.abspath(start_dir)
+    while True:
+        if os.path.isdir(os.path.join(probe, "lib")) and os.path.isdir(os.path.join(probe, "libexec")):
+            return probe
+        parent = os.path.dirname(probe)
+        if parent == probe:  # filesystem root reached, nothing found
+            return os.path.dirname(os.path.abspath(start_dir))  # historical fallback
+        probe = parent
+
+
+def set_frogs_env(script_path):
+    """
+    @summary: Configures PATH/PYTHONPATH and returns the FROGS directories.
+              This centralizes the BIN_DIR/LIB_DIR/LIBR_DIR/THEME_DIR/APP_DIR
+              resolution that used to be duplicated (and had diverged) in every
+              tool header.
+    @param script_path: [str] The __file__ of the calling script.
+    @return: [dict] Absolute paths with keys 'CURRENT_DIR', 'FROGS_DIR',
+             'BIN_DIR', 'LIB_DIR', 'LIBR_DIR', 'APP_DIR' and 'THEME_DIR'.
+    @note: The calling script still needs a minimal bootstrap to locate 'lib'
+           and import frogsUtils before this function can be called.
+    """
+    current_dir = os.path.dirname(os.path.abspath(script_path))
+    frogs_dir   = find_frogs_dir(current_dir)
+
+    bin_dir  = os.path.join(frogs_dir, "libexec")
+    lib_dir  = os.path.join(frogs_dir, "lib")
+    libr_dir = os.path.join(lib_dir, "external-lib")
+    app_dir  = os.path.join(frogs_dir, "app")
+
+    # PATH: libexec, plus app/ first when it exists (R tools call sibling scripts)
+    os.environ['PATH'] = bin_dir + os.pathsep + os.environ['PATH']
+    if os.path.isdir(app_dir):
+        os.environ['PATH'] = app_dir + os.pathsep + os.environ['PATH']
+
+    # PYTHONPATH
+    if lib_dir not in sys.path:
+        sys.path.append(lib_dir)
+    if os.getenv('PYTHONPATH') is None:
+        os.environ['PYTHONPATH'] = lib_dir
+    else:
+        os.environ['PYTHONPATH'] = lib_dir + os.pathsep + os.environ['PYTHONPATH']
+
+    # THEME (static/): FROGS root, with a fallback one level up
+    theme_dir = os.path.join(frogs_dir, "static")
+    if not os.path.exists(theme_dir):
+        theme_dir = os.path.abspath(os.path.join(os.path.dirname(frogs_dir), "static"))
+
+    return {'CURRENT_DIR': current_dir, 'FROGS_DIR': frogs_dir, 'BIN_DIR': bin_dir,
+            'LIB_DIR': lib_dir, 'LIBR_DIR': libr_dir, 'APP_DIR': app_dir, 'THEME_DIR': theme_dir}
+
+
 @contextmanager
 def disable_exception_traceback():
     """

@@ -31,18 +31,17 @@ import threading
 import multiprocessing
 from multiprocessing import Queue
 
+# Locate FROGS 'lib' (dev tree or deployed layout) then delegate every
+# directory resolution (PATH, PYTHONPATH, BIN/LIB/LIBR/THEME/APP) to frogsUtils.
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-# PATH
-BIN_DIR = os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "libexec"))
-os.environ['PATH'] = BIN_DIR + os.pathsep + os.environ['PATH']
-# PYTHONPAT
-LIB_DIR = os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "lib"))
-sys.path.append(LIB_DIR) 
-if os.getenv('PYTHONPATH') is None: os.environ['PYTHONPATH'] = LIB_DIR 
-else: os.environ['PYTHONPATH'] = os.environ['PYTHONPATH'] + os.pathsep + LIB_DIR
-# Default table PATH
+for _lib in (os.path.join(os.path.dirname(CURRENT_DIR), "lib"),
+             os.path.join(os.path.dirname(os.path.dirname(CURRENT_DIR)), "lib")):
+    if os.path.isdir(_lib):
+        sys.path.append(_lib)
+        break
 
 from frogsUtils import *
+set_frogs_env(__file__)
 from frogsSequenceIO import * 
 from frogsBiom import BiomIO
 
