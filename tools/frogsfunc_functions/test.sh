@@ -1,8 +1,7 @@
 #!/bin/bash
-FROGS_DIR=`dirname $(dirname $(pwd))`
-export PATH=$FROGS_DIR/libexec:$PATH
-export PYTHONPATH=$FROGS_DIR/lib:$PYTHONPATH
-export GENE_HIERARCHY_FILE=$FROGS_DIR/frogsfunc_suppdata/gene_family_hierarchy.tsv
+
+# to activate dependencies
+# conda activate frogsfunc@5.1.0
 
 # Create output folder
 if [ ! -d "test" ]

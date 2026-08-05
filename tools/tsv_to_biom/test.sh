@@ -1,7 +1,4 @@
 #!/bin/bash
-FROGS_DIR=`dirname $(dirname $(pwd))`
-export PATH=$FROGS_DIR/libexec:$PATH
-export PYTHONPATH=$FROGS_DIR/lib:$PYTHONPATH
 
 # Create output folder
 if [ ! -d "test" ]
@@ -32,9 +29,3 @@ fi
 				 --output-biom test/affiliation.biom \
 				 --output-fasta test/affiliation.fasta \
 				 --log-file test/affiliation.log 
-
-# Real dataset
-#./tsv_to_biom.py -t /home/maria/Documents/projets/frogs/dev/tsv2biom/TG1101tableFROGScorrigeNom.tsv \
-#                 -m /home/maria/Documents/projets/frogs/dev/tsv2biom/TG1101tableFROGS_original_multihit_modified.tsv \
-#				 -b test/TG1101.biom \
-#				 -f test/TG1101.fasta 

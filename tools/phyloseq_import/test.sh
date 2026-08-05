@@ -1,8 +1,6 @@
 #!/bin/sh
-# conda activate fogs@5.0.2
-FROGS_DIR=`dirname $(dirname $(pwd))`
-export PATH=$FROGS_DIR/libexec:$FROGS_DIR/app:$PATH
-export PYTHONPATH=$FROGS_DIR/lib:$PYTHONPATH
+# to activate dependencies
+# conda activate frogs@5.1.0
 
 # Create output folder
 if [ ! -d "test" ]

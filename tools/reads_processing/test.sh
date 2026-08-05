@@ -1,7 +1,6 @@
 #!/bin/bash
-FROGS_DIR=`dirname $(dirname $(pwd))`
-export PATH=$FROGS_DIR/libexec:$PATH
-export PYTHONPATH=$FROGS_DIR/lib:$PYTHONPATH
+# to activate dependencies
+# conda activate frogs@5.1.0
 
 # Create output folder
 if [ ! -d "test" ]
@@ -10,6 +9,56 @@ then
 else
     rm -r test/*
 fi
+
+
+###################################################################################################
+    # correction lorsque les fichiers de sorties intermédiaires sont vides
+    # exemple mauvais primers 3' : ACACACACAC au lieu de CCGCNGCTGCT
+mkdir test/swarm_wrong_primers
+
+./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz \
+                         --samples-names sample_A sample_B \
+                         --R1-size 251 --R2-size 251 \
+                         --merge-software vsearch \
+                         --min-amplicon-size 340 --max-amplicon-size 450 \
+                         --five-prim-primer "CCGTCAATTC" --three-prim-primer "ACACACACAC" \
+                         --process preprocess-only \
+                         --output-fasta test/prepro_wrong_primers/preproonly.fasta --output-biom test/prepro_wrong_primers/preproonly.biom \
+                         --html test/prepro_wrong_primers/summary_preproonly.html --log-file test/prepro_wrong_primers/log_preproonly.txt --debug
+
+./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz \
+                         --samples-names sample_A sample_B \
+                         --R1-size 251 --R2-size 251 \
+                         --merge-software vsearch \
+                         --min-amplicon-size 340 --max-amplicon-size 450 \
+                         --five-prim-primer "CCGTCAATTC" --three-prim-primer "ACACACACAC" \
+                         --process swarm \
+                         --output-fasta test/swarm_wrong_primers/derep_illumina_R1R2.fasta --output-biom test/swarm_wrong_primers/illumina_R1R2.biom --output-compo test/swarm_wrong_primers/illumina_R1R2_swarm_compo.tsv \
+                         --html test/swarm_wrong_primers/summary_illumina_R1R2.html --log-file test/swarm_wrong_primers/log_illumina_R1R2.txt --debug
+
+./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz \
+                         --samples-names sample_A sample_B \
+                         --R1-size 251 --R2-size 251 \
+                         --merge-software vsearch \
+                         --min-amplicon-size 340 --max-amplicon-size 450 \
+                         --five-prim-primer "CCGTCAATTC" --three-prim-primer "ACACACACAC" \
+                         --process dada2 \
+                         --output-fasta test/dada2_wrong_primers/derep_illumina_dada2_R1R2.fasta --output-biom test/dada2_wrong_primers/illumina_dada2_R1R2.biom --html test/dada2_wrong_primers/summary_illumina_dada2_R1R2.html --log-file test/dada2_wrong_primers/log_illumina_dada2_R1R2.txt --debug
+
+
+TO CONTINUE TESTING 
+./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz data/sampleC_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz data/sampleC_R2.fastq.gz\
+                         --samples-names sample_A sample_B sample_C \
+                         --R1-size 251 --R2-size 251 \
+                         --merge-software vsearch \
+                         --min-amplicon-size 340 --max-amplicon-size 450 \
+                         --five-prim-primer "CCGTCAATTC" --three-prim-primer "CCGCNGCTGCT" \
+                         --process dada2 \
+                         --output-fasta test/dada2_wrong_Cmerge/derep_illumina_dada2_R1R2.fasta --output-biom test/dada2_wrong_Cmerge/illumina_dada2_R1R2.biom --html test/dada2_wrong_Cmerge/summary_illumina_dada2_R1R2.html --log-file test/dada2_wrong_Cmerge/log_illumina_dada2_R1R2.txt --debug
+
+###################################################################################################
+
+
 
 #Preprocess only
 echo "Preprocess only Illumina R1 and R2 with vsearch"

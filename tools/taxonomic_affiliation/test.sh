@@ -1,7 +1,6 @@
 #!/bin/bash
-FROGS_DIR=`dirname $(dirname $(pwd))`
-export PATH=$FROGS_DIR/libexec:$PATH
-export PYTHONPATH=$FROGS_DIR/lib:$PYTHONPATH
+# to activate dependencies
+# conda activate frogs@5.1.0
 
 # Create output folder
 if [ ! -d "test" ]
@@ -38,3 +37,11 @@ echo "#Blast and Needleall alignment and RDP kmer affiliation methods"
                      --input-biom data/ITS1_dataset/filters_modified.biom --input-fasta data/ITS1_dataset/filters_modified.fasta \
                      --output-biom test/Blast_Needle_affiliation.biom \
                      --html test/Blast_Needle_RDP_affiliation.html --log-file test/Blast_Needle_RDP_affiliation.log
+
+
+# create empty affi ITS vs 16S db
+echo "#Blast and Needleall alignment affiliation methods wrong db to create empty affiliation"
+./taxonomic_affiliation.py --nb-cpus 4 ---reference data/db.fasta \
+                     --input-biom data/ITS1_dataset/filters_modified.biom --input-fasta data/ITS1_dataset/filters_modified.fasta \
+                     --output-biom test/empty_affiliation.biom \
+                     --html test/empty_affiliation.html --log-file test/empty_affiliation.log
