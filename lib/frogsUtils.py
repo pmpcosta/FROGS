@@ -25,10 +25,44 @@ __status__ = 'prod'
 
 import os
 import sys
+import copy
 import time
 import subprocess
 from contextlib import contextmanager
 from subprocess import Popen, PIPE
+
+
+def get_tax_consensus( taxonomies ):
+    """
+    @summary: Returns a consensus taxonomy from list of taxonomies.
+    @param taxonomies: [list] The taxonomies to process. Each taxonomy is a list of rank taxon.
+    @return: [list] The consensus taxonomy. The ambiguous ranks are replaced by
+             "Multi-affiliation". An empty input returns an empty list.
+    @note:
+        taxonomies = [ ["Bacteria", "Proteobacteria", "Gamma Proteobacteria", "Enterobacteriales"],
+                       ["Bacteria", "Proteobacteria", "Beta Proteobacteria", "Methylophilales"] ]
+        return = ["Bacteria", "Proteobacteria", "Multi-affiliation", "Multi-affiliation"]
+    """
+    consensus = list()
+    # init with first taxonomy
+    if len(taxonomies) != 0:
+        consensus = copy.copy(taxonomies[0])
+
+    # compare with other taxonomies
+    for curr_taxonomy in taxonomies[1:]:
+        for rank, taxon in enumerate(curr_taxonomy):
+            if consensus[rank] != "Multi-affiliation" and consensus[rank] != taxon:
+                consensus[rank] = "Multi-affiliation"
+
+    # Clean case with same taxon name in different branches:
+    #      with taxonomies = [["A", "B", "C"], ["A", "L", "C"]]
+    #      consensus is ["A", "Multi-affiliation", "C"] but must be ["A", "Multi-affiliation", "Multi-affiliation"]
+    ancestor = ""
+    for rank in range(len(consensus)):
+        if ancestor == "Multi-affiliation":
+            consensus[rank] = "Multi-affiliation"
+        ancestor = consensus[rank]
+    return consensus
 
 def find_frogs_dir(start_dir):
     """
@@ -64,10 +98,12 @@ def set_frogs_env(script_path):
     current_dir = os.path.dirname(os.path.abspath(script_path))
     frogs_dir   = find_frogs_dir(current_dir)
 
-    bin_dir  = os.path.join(frogs_dir, "libexec")
-    lib_dir  = os.path.join(frogs_dir, "lib")
-    libr_dir = os.path.join(lib_dir, "external-lib")
-    app_dir  = os.path.join(frogs_dir, "app")
+    bin_dir        = os.path.join(frogs_dir, "libexec")
+    lib_dir        = os.path.join(frogs_dir, "lib")
+    libr_dir       = os.path.join(lib_dir, "external-lib")
+    app_dir        = os.path.join(frogs_dir, "app")
+    func_suppdata  = os.path.join(frogs_dir, "frogsfunc_suppdata")
+    theme_dir      = os.path.join(frogs_dir, "static")
 
     # PATH: libexec, plus app/ first when it exists (R tools call sibling scripts)
     os.environ['PATH'] = bin_dir + os.pathsep + os.environ['PATH']
@@ -82,12 +118,7 @@ def set_frogs_env(script_path):
     else:
         os.environ['PYTHONPATH'] = lib_dir + os.pathsep + os.environ['PYTHONPATH']
 
-    # THEME (static/): FROGS root, with a fallback one level up
-    theme_dir = os.path.join(frogs_dir, "static")
-    if not os.path.exists(theme_dir):
-        theme_dir = os.path.abspath(os.path.join(os.path.dirname(frogs_dir), "static"))
-
-    return {'CURRENT_DIR': current_dir, 'FROGS_DIR': frogs_dir, 'BIN_DIR': bin_dir,
+    return {'CURRENT_DIR': current_dir, 'FROGS_DIR': frogs_dir, 'BIN_DIR': bin_dir, 'FUNC_SUPPDATA': func_suppdata,
             'LIB_DIR': lib_dir, 'LIBR_DIR': libr_dir, 'APP_DIR': app_dir, 'THEME_DIR': theme_dir}
 
 

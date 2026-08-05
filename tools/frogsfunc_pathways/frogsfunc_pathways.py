@@ -22,8 +22,12 @@ for _lib in (os.path.join(os.path.dirname(CURRENT_DIR), "lib"),
         break
 
 from frogsUtils import *
+
 _env = set_frogs_env(__file__)
 THEME_DIR = _env['THEME_DIR']
+DESCRIPTION_FILE        = os.path.abspath(os.path.join(_env['FUNC_SUPPDATA'], "pathways_description_file.txt.gz"))
+PATHWAYS_HIERARCHY_FILE = os.path.abspath(os.path.join(_env['FUNC_SUPPDATA'], "pathways_hierarchy.tsv"))
+
 from frogsSequenceIO import * 
 from frogsBiom import BiomIO
 

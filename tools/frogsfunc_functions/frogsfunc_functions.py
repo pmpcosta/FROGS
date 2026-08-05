@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-__author__ = 'Moussa Samb - GENPHYSE & Vincent Darbot - GENPHYSE & Geraldine Pascal - GENPHYSE'
+__author__ = 'Moussa Samb, Vincent Darbot & Geraldine Pascal - GENPHYSE'
 __copyright__ = 'Copyright (C) 2024 INRAE'
 __license__ = 'GNU General Public License'
 __version__ = '5.1.0'
@@ -24,6 +24,8 @@ for _lib in (os.path.join(os.path.dirname(CURRENT_DIR), "lib"),
 from frogsUtils import *
 _env = set_frogs_env(__file__)
 THEME_DIR = _env['THEME_DIR']
+GENE_HIERARCHY_FILE=os.path.abspath(os.path.join(_env['FUNC_SUPPDATA'], "gene_family_hierarchy.tsv"))
+
 from frogsSequenceIO import *
 from frogsBiom import BiomIO
 
