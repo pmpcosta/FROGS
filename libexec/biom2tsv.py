@@ -109,15 +109,13 @@ def observation_line_parts( observation, count_by_sample, fields, list_separator
                 line.append( str(uniq(observation['metadata']["blast_affiliations"], "aln_length", "multi-alignment-lg")) )
             else:
                 line.append( no_data_str )
-        else: #metadata
-            if issubclass(observation['metadata'][current_field].__class__, list):
-                if len(observation['metadata'][current_field]) > 0 :
+        else: #metadata (like blast_taxonomy, seed_id, comment, taxonomy ...)
+            if len(observation['metadata'][current_field]) > 0 :
+                if issubclass(observation['metadata'][current_field].__class__, list):
                     line.append( list_separator.join(observation['metadata'][current_field]) )
                 else:
-                    line.append(no_data_str)
-            elif issubclass(observation['metadata'][current_field].__class__, str):
-                line.append( str(observation['metadata'][current_field]) )
-            else : # like blast taxonomy = None
+                    line.append( observation['metadata'][current_field])
+            else:
                 line.append(no_data_str)
 
     return line

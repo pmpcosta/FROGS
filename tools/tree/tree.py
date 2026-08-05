@@ -182,8 +182,8 @@ def write_summary( summary_file, fasta_in, align_out, biomfile, treefile):
             taxonomy=""
             if biom.has_metadata("taxonomy"):
                 taxonomy = ";".join(biom.get_observation_metadata(asv.id)["taxonomy"]) if issubclass(biom.get_observation_metadata(asv.id)["taxonomy"].__class__,list) else str(biom.get_observation_metadata(asv.id)["taxonomy"])
-            elif biom.has_metadata("blast_taxonomy"): 
-                taxonomy = ";".join(biom.get_observation_metadata(asv.id)["blast_taxonomy"]) if issubclass(biom.get_observation_metadata(asv.id)["blast_taxonomy"].__class__,list) else str(biom.get_observation_metadata(asv.id)["blast_taxonomy"])
+            elif biom.has_metadata("blast_taxonomy"):
+                taxonomy = ";".join(biom.get_observation_metadata(asv.id)["blast_taxonomy"])
             abundance=biom.get_observation_count(asv.id)
             percent_abundance=abundance*100/(float(number_abundance_all))
             length=len(asv.string)
@@ -198,7 +198,7 @@ def write_summary( summary_file, fasta_in, align_out, biomfile, treefile):
         if biom.has_metadata("taxonomy"):
             tax=" ".join(biom.get_observation_metadata(asv)["taxonomy"]) if issubclass(biom.get_observation_metadata(asv)["taxonomy"].__class__, list) else str(biom.get_observation_metadata(asv)["taxonomy"])
         elif biom.has_metadata("blast_taxonomy"):
-            tax=" ".join(biom.get_observation_metadata(asv)["blast_taxonomy"]) if issubclass(biom.get_observation_metadata(asv)["blast_taxonomy"].__class__, list) else str(biom.get_observation_metadata(asv)["blast_taxonomy"])
+            tax=" ".join(biom.get_observation_metadata(asv)["blast_taxonomy"])
         if tax :
             newick=newick.replace(asv + ":", asv + " " + tax + ":")
     

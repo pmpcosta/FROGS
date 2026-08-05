@@ -307,49 +307,6 @@ def impacted_blast_affi_on_blastTaxonomy(observation, taxon_list, to_keep):
 #             blast_affiliations_out[idx] = blast_affi
 #     return blast_affiliations_out
 
-def get_tax_consensus( taxonomies ):
-    """
-    @summary: Returns a consensus taxonomy from list of taxonomies.
-    @param taxonomies: [list] The taxonomies to process. Each taxonomy is a list of rank taxon.
-    @return: [list] The consensus taxonomy. The ambiguous ranks are replaced by "Multi-affiliation".
-    @note:
-        taxonomies = [ ["Bacteria", "Proteobacteria", "Gamma Proteobacteria", "Enterobacteriales"],
-                       ["Bacteria", "Proteobacteria", "Beta Proteobacteria", "Methylophilales"] ]
-        return = ["Bacteria", "Proteobacteria", "Multi-affiliation", "Multi-affiliation"]
-    """
-    consensus = list()
-    # init with first taxonomy
-    if len(taxonomies) != 0:
-        consensus = copy.copy(taxonomies[0])
-        # for last rank take as taxon only the 2 first terms (ex: Listeria monocytogenes FSL R2-503 = Listeria monocytogenes)
-        # if len(consensus[-1].split(' ')) > 2:
-        #     consensus[-1] = ' '.join(consensus[-1].split(' ')[:2])
-    
-    # compare with other taxonomies
-    for curr_taxonomy in taxonomies[1:]:
-        # for rank, taxon in enumerate(curr_taxonomy[:-1]):
-        for rank, taxon in enumerate(curr_taxonomy):
-            if consensus[rank] != "Multi-affiliation" and consensus[rank] != taxon:
-                consensus[rank] = "Multi-affiliation"
-        # for last rank take as taxon only the 2 first terms (ex: Listeria monocytogenes FSL R2-503 = Listeria monocytogenes)
-        # rank +=1
-        # taxon = ' '.join(curr_taxonomy[-1].split(' ')[:2])
-        # if consensus[rank] != "Multi-affiliation" and consensus[rank] != taxon:
-        #     consensus[rank] = "Multi-affiliation"
-
-    # Clean case with same taxon name in different branches:
-    #      with taxonomies = [["A", "B", "C"], ["A", "L", "C"]]
-    #      consensus is ["A", "Multi-affiliation", "C"] but must be ["A", "Multi-affiliation", "Multi-affiliation"]
-    ancestor = ""
-    for rank in range(len(consensus)):
-        if ancestor == "Multi-affiliation":
-            consensus[rank] = "Multi-affiliation"
-        ancestor = consensus[rank]
-
-    if len(consensus) == 0 :
-        consensus = None
-    return consensus
-
 
 def update_blast_metadata(metadata_dict, kept_affiliations):
     """
@@ -380,9 +337,9 @@ def update_blast_metadata(metadata_dict, kept_affiliations):
     metadata_dict['blast_taxonomy'] = get_tax_consensus([affi['taxonomy'] for affi in metadata_dict['blast_affiliations']] )
 
     # return impacting status
-    if metadata_dict['blast_taxonomy'] is None :
+    if len(metadata_dict['blast_taxonomy']) == 0 :
         metadata_dict['blast_affiliations'] = []
-      
+
         return True
     else:
         return False
@@ -896,19 +853,15 @@ def write_summary( summary_file, input_biom, output_biom, discards, tree_count_f
                     taxon_lost['RDP'][i].append(';'.join(rdp_taxonomy[:i+1]))
         
         # track blast taxon
-        if in_biom.get_observation_metadata(observation_name)['blast_taxonomy'] is not None:
+        if len(in_biom.get_observation_metadata(observation_name)['blast_taxonomy']) > 0:
             for blast_affi in in_biom.get_observation_metadata(observation_name)['blast_affiliations'] :
                 blast_taxonomy = blast_affi['taxonomy']
-                if issubclass(blast_taxonomy.__class__,str):
-                    blast_taxonomy = blast_taxonomy.split(';')
                 for i in range(len(params.taxonomic_ranks)):
                     if ';'.join(blast_taxonomy[:i+1]) not in taxon_lost['Blast']['all'][i]:
                         taxon_lost['Blast']["all"][i].append(';'.join(blast_taxonomy[:i+1])) 
                     
             blast_taxonomy = in_biom.get_observation_metadata(observation_name)['blast_taxonomy']
-            if issubclass(blast_taxonomy.__class__,str):
-                blast_taxonomy = blast_taxonomy.split(';')
-            
+
             for i in range(len(params.taxonomic_ranks)):
                 if "Multi-affiliation" in ';'.join(blast_taxonomy[:i+1]) and ';'.join(blast_taxonomy[:i+1]) not in taxon_lost['Blast']["multihit"][i]:
                     taxon_lost['Blast']["multihit"][i].append(';'.join(blast_taxonomy[:i+1]))
@@ -932,15 +885,11 @@ def write_summary( summary_file, input_biom, output_biom, discards, tree_count_f
         if len(out_biom.get_observation_metadata(observation_name)['blast_affiliations'])>0:
             for blast_affi in out_biom.get_observation_metadata(observation_name)['blast_affiliations'] :
                 blast_taxonomy = blast_affi['taxonomy']
-                if issubclass(blast_taxonomy.__class__,str):
-                    blast_taxonomy = blast_taxonomy.split(';')
                 for i in range(len(params.taxonomic_ranks)):
                     if ';'.join(blast_taxonomy[:i+1]) in taxon_lost['Blast']['all'][i]:
                         taxon_lost['Blast']["all"][i].remove(';'.join(blast_taxonomy[:i+1])) 
                     
             blast_taxonomy = out_biom.get_observation_metadata(observation_name)['blast_taxonomy']
-            if issubclass(blast_taxonomy.__class__,str):
-                blast_taxonomy = blast_taxonomy.split(';')
             for i in range(len(params.taxonomic_ranks)):
                 if "Multi-affiliation" in ';'.join(blast_taxonomy[:i+1]) and ';'.join(blast_taxonomy[:i+1]) in taxon_lost['Blast']["multihit"][i]:
                     taxon_lost['Blast']["multihit"][i].remove(';'.join(blast_taxonomy[:i+1]))
@@ -1041,7 +990,6 @@ def write_summary( summary_file, input_biom, output_biom, discards, tree_count_f
 
     FH_summary_out.close()
     FH_summary_tpl.close()
-
 
 
 def process( args ):

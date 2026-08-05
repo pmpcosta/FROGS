@@ -52,45 +52,6 @@ def get_fasta_size(fasta_file):
 
     return size_by_ref
 
-def get_tax_consensus( taxonomies ):
-    """
-    @summary: Returns a consensus taxonomy from list of taxonomies.
-    @param taxonomies: [list] The taxonomies to process. Each taxonomy is a list of rank taxon.
-    @return: [list] The consensus taxonomy. The ambiguous ranks are replaced by "Multi-affiliation".
-    @note:
-        taxonomies = [ ["Bacteria", "Proteobacteria", "Gamma Proteobacteria", "Enterobacteriales"],
-                       ["Bacteria", "Proteobacteria", "Beta Proteobacteria", "Methylophilales"] ]
-        return = ["Bacteria", "Proteobacteria", "Multi-affiliation", "Multi-affiliation"]
-    """
-    consensus = list()
-    # init with first taxonomy
-    if len(taxonomies) != 0:
-        consensus = copy.copy(taxonomies[0])
-        # for last rank take as taxon only the 2 first terms (ex: Listeria monocytogenes FSL R2-503 = Listeria monocytogenes)
-        # if len(consensus[-1].split(' ')) > 2:
-        #     consensus[-1] = ' '.join(consensus[-1].split(' ')[:2])
-    
-    # compare with other taxonomies
-    for curr_taxonomy in taxonomies[1:]:
-        # for rank, taxon in enumerate(curr_taxonomy[:-1]):
-        for rank, taxon in enumerate(curr_taxonomy):
-            if consensus[rank] != "Multi-affiliation" and consensus[rank] != taxon:
-                consensus[rank] = "Multi-affiliation"
-        # for last rank take as taxon only the 2 first terms (ex: Listeria monocytogenes FSL R2-503 = Listeria monocytogenes)
-        # rank +=1
-        # taxon = ' '.join(curr_taxonomy[-1].split(' ')[:2])
-        # if consensus[rank] != "Multi-affiliation" and consensus[rank] != taxon:
-        #     consensus[rank] = "Multi-affiliation"
-
-    # Clean case with same taxon name in different branches:
-    #      with taxonomies = [["A", "B", "C"], ["A", "L", "C"]]
-    #      consensus is ["A", "Multi-affiliation", "C"] but must be ["A", "Multi-affiliation", "Multi-affiliation"]
-    ancestor = ""
-    for rank in range(len(consensus)):
-        if ancestor == "Multi-affiliation":
-            consensus[rank] = "Multi-affiliation"
-        ancestor = consensus[rank]
-    return consensus
 
 def select_smallest(blast_affiliations, ref_size):
     """

@@ -965,7 +965,8 @@ class Biom:
                 cleaned_taxonomy = cleaned_taxonomy.strip()[:-1]
             cleaned_taxonomy = [taxon.strip() for taxon in cleaned_taxonomy.split(";")]
         # Remove bootstrap information if its exist
-        boostrap_regexp = re.compile("^(.+)\(\d+(\.\d+)?\)$")
+        # boostrap_regexp = re.compile("^(.+)\(\d+(\.\d+)?\)$")
+        boostrap_regexp = re.compile(r"^(.+)\(\d+(\.\d+)?\)$")
         if len(cleaned_taxonomy) != 0 and boostrap_regexp.match(cleaned_taxonomy[0]) is not None: # Taxonomy contains bootstrap values
             for rank, taxon in enumerate(cleaned_taxonomy):
                 matches = boostrap_regexp.search(taxon)
