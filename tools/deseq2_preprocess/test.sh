@@ -25,7 +25,7 @@ mkdir -p $OUT
  --var-exp EnvType 
 
 
-# DESeq2 preprocess with ASV abundances 
+# DESeq2 preprocess with Function abundances 
 echo ""
 OUT=test/deseq2_func
 echo $OUT "DESeq2 function abundances"

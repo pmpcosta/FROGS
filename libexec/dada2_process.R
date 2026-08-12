@@ -222,12 +222,11 @@ library(dada2)
 
 # store R1 files
 fnFs <- strsplit(opt$R1Files, ",")[[1]]
-if (opt$debug) saveRDS(fnFs,"fnFs.rds")
-
+if (opt$debug) saveRDS(fnFs,file.path(opt$outputDir,"fnFs.rds"))
 # store R2 files
 if(!is.null(opt$R2Files)){
 	fnRs <- strsplit(opt$R2Files, ",")[[1]]
-	if (opt$debug) saveRDS(fnRs,"fnRs.rds")
+	if (opt$debug) saveRDS(fnRs,file.path(opt$outputDir,"fnRs.rds"))
 }
 
 # function to get samples from file names
@@ -235,7 +234,7 @@ get.sample.name <- function(fname) paste(strsplit(basename(fname), "_R1.fastq.gz
 # get sample names
 sample.names <- unname(sapply(fnFs, get.sample.name))
 
-if (opt$debug) saveRDS(sample.names,"samples.rds")
+if (opt$debug) saveRDS(sample.names,file.path(opt$outputDir,"samples.rds"))
 
 ### Learn the Error Rates
 if(opt$sequencer == "illumina"){
@@ -263,17 +262,17 @@ if(!is.null(opt$R2Files)){
 if(opt$pseudopooling){
 	dadaFs <- dada(derepFs, err=errF, multithread=opt$threads, pool="pseudo")
 	if(!is.null(opt$R2Files)){
-		dadaRs <- dada(derepRs, err=errF, multithread=opt$threads, pool="pseudo")
+		dadaRs <- dada(derepRs, err=errR, multithread=opt$threads, pool="pseudo")
 	}
 }else if(opt$pooling){
 	dadaFs <- dada(derepFs, err=errF, multithread=opt$threads, pool=TRUE)
 	if(!is.null(opt$R2Files)){
-		dadaRs <- dada(derepRs, err=errF, multithread=opt$threads, pool=TRUE)
+		dadaRs <- dada(derepRs, err=errR, multithread=opt$threads, pool=TRUE)
 	}
 }else{
 	dadaFs <- dada(derepFs, err=errF, multithread=opt$threads)
 	if(!is.null(opt$R2Files)){
-		dadaRs <- dada(derepRs, err=errF, multithread=opt$threads)
+		dadaRs <- dada(derepRs, err=errR, multithread=opt$threads)
 	}
 }
 

@@ -19,21 +19,18 @@ import threading
 import multiprocessing
 import unicodedata
 
+# Locate FROGS 'lib' (dev tree or deployed layout) then delegate every
+# directory resolution (PATH, PYTHONPATH, BIN/LIB/LIBR/THEME/APP) to frogsUtils.
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-# PATH
-BIN_DIR = os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "libexec"))
-os.environ['PATH'] = BIN_DIR + os.pathsep + os.environ['PATH']
-# PYTHONPATH
-LIB_DIR = os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "lib"))
-sys.path.append(LIB_DIR)
-if os.getenv('PYTHONPATH') is None: os.environ['PYTHONPATH'] = LIB_DIR
-else: os.environ['PYTHONPATH'] = LIB_DIR + os.pathsep + os.environ['PYTHONPATH']
-# THEME
-THEME_DIR = os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "static"))
-if not os.path.exists(THEME_DIR):
-    THEME_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.dirname(CURRENT_DIR)), "static"))
+for _lib in (os.path.join(os.path.dirname(CURRENT_DIR), "lib"),
+             os.path.join(os.path.dirname(os.path.dirname(CURRENT_DIR)), "lib")):
+    if os.path.isdir(_lib):
+        sys.path.append(_lib)
+        break
 
 from frogsUtils import *
+_env = set_frogs_env(__file__)
+THEME_DIR = _env['THEME_DIR']
 from frogsSequenceIO import *
 from frogsBiom import Biom, BiomIO
 
@@ -1168,18 +1165,13 @@ def summarise_results( samples_names, lengths_files, biom_file, depth_file, clas
         elif "###IMPORT_JS_THEME###" in line:
             line = line.replace("###IMPORT_JS_THEME###", f"<script>\n{theme_js}</script>")
         elif "###CLUSTERS_SIZES###" in line:
-            #if args.process != "preprocess-only":
             line = line.replace( "###CLUSTERS_SIZES###", json.dumps(clusters_size) )
-            #else:
-            #    line = line.replace( "###CLUSTERS_SIZES###", "null" )
         elif "###PROCESS###" in line:
             line = line.replace( "###PROCESS###", "\""+ str(args.process)+"\"" )
         elif "###DATA_COUNTS###" in line:
             line = line.replace( "###DATA_COUNTS###", json.dumps(counts) )
         elif "###DATA_SAMPLE###" in line:
             line = line.replace( "###DATA_SAMPLE###", json.dumps(samples_distrib) )
-        #elif "###NEWICK###" in line:
-        #    line = line.replace( "###NEWICK###", json.dumps(newick) )
         elif "###FILTERS_CATEGORIES###" in line:
             line = line.replace( "###FILTERS_CATEGORIES###", json.dumps(categories) )
         elif "###FILTERS_DATA###" in line:
@@ -1441,7 +1433,7 @@ def get_nb_seq( reads_file ):
     FH_input.close()
     return int(nb_seq)
 
-def clean_before_reads_processing_process_multiples_files(R1_files, R2_files, samples_names, R1_out_files, R2_out_files, lengths_files, log_files, args):
+def clean_before_reads_processing_process_multiples_files(R1_files, R2_files, samples_names, R1_out_files, R2_out_files, log_files, args):
     """
     @summary: Remove primers and apply filters on sequences of all samples.
     @param R1_files: [list] List of path to reads 1 fastq files.
@@ -1449,17 +1441,16 @@ def clean_before_reads_processing_process_multiples_files(R1_files, R2_files, sa
     @param samples_names: [list] The list of sample name for each R1/R2-files.
     @param R1_out_files: [list] List of path to output reads 1 fastq files.
     @param R2_out_files: [list] List of path to output reads 2 fastq files.
-    @param lengths_files: [list] List of path to the outputted files containing the sequences lengths.
     @param log_files: [list] List of path to the outputted log (one by sample). It contains a trace of all the operations and results.
     @param args: [Namespace] Global parameters.
     """
     for idx in range(len(R1_files)):
         if args.already_contiged:
-            clean_before_reads_processing_process( R1_files[idx], None, samples_names[idx], R1_out_files[idx], None, lengths_files[idx], log_files[idx], args )
+            clean_before_reads_processing_process( R1_files[idx], None, samples_names[idx], R1_out_files[idx], None, log_files[idx], args )
         else:
-            clean_before_reads_processing_process( R1_files[idx], R2_files[idx], samples_names[idx], R1_out_files[idx], R2_out_files[idx], lengths_files[idx], log_files[idx], args )
+            clean_before_reads_processing_process( R1_files[idx], R2_files[idx], samples_names[idx], R1_out_files[idx], R2_out_files[idx], log_files[idx], args )
 
-def clean_before_reads_processing_process(R1_file, R2_file, sample_name, R1_out_file, R2_out_file, lengths_file, log_file, args):
+def clean_before_reads_processing_process(R1_file, R2_file, sample_name, R1_out_file, R2_out_file, log_file, args):
     """
     @summary: Remove primers and apply filters from one sample.
     @param R1_file: [str] Path to reads 1 fastq file or contiged file of the sample.
@@ -1467,11 +1458,10 @@ def clean_before_reads_processing_process(R1_file, R2_file, sample_name, R1_out_
     @param sample_name: [str] The sample name.
     @param R1_out_file: [str] Path to output reads 1 fastq file.
     @param R2_out_file: [str] Path to output reads 2 fastq file.
-    @param lengths_file: [str] Path to the outputted file containing the contiged sequences lengths.
     @param log_file: [str] Path to the outputted log. It contains a trace of all the operations and results.
     @param args: [Namespace] Global parameters.
     """
-    tmp_files = TmpFiles( os.path.split(R1_file)[0] )
+    tmp_files = TmpFiles( os.path.split(R1_out_file)[0] )
     
     R1_tmp_cutadapt = tmp_files.add( sample_name + '_cutadapt_R1.fastq.gz' )
     if R2_file:
@@ -1483,12 +1473,10 @@ def clean_before_reads_processing_process(R1_file, R2_file, sample_name, R1_out_
         err_5prim_cutadapt = tmp_files.add( sample_name + '_cutadapt_5prim_err.txt' )
         log_3prim_cutadapt = tmp_files.add( sample_name + '_cutadapt_3prim_log.txt' )
         err_3prim_cutadapt = tmp_files.add( sample_name + '_cutadapt_3prim_err.txt' )
-        tmp_cutadapt = tmp_files.add( sample_name + '_cutadapt_5prim_trim.fastq.gz' )
         log_5prim_cutadapt = tmp_files.add( sample_name + '_cutadapt_5prim_log.txt' )
         err_5prim_cutadapt = tmp_files.add( sample_name + '_cutadapt_5prim_err.txt' )
         log_3prim_cutadapt = tmp_files.add( sample_name + '_cutadapt_3prim_log.txt' )
         err_3prim_cutadapt = tmp_files.add( sample_name + '_cutadapt_3prim_err.txt' )
-        out_cutadapt = tmp_files.add( sample_name + '_cutadapt.fastq.gz' )
         #out_cutadapt = tmp_files.add( sample_name + '_cutadapt.fastq.gz' )
     log_cutadapt = tmp_files.add( sample_name + '_cutadapt.log' )
     log_Nfilter = tmp_files.add( sample_name + '_Nfilter.log' )
@@ -1630,6 +1618,7 @@ def process_sample_after_reads_processing(R1_file, R2_file, sample_name, out_fil
         min_len = args.min_amplicon_size - primers_size
         max_len = args.max_amplicon_size - primers_size
         # filter on length, N 
+        # MultiFilter(in_r1, in_r2, min_len, max_len, max_n, tag, out_r1, out_r2, log_file, force_fasta, write_nb_seqs_r1_in_log, param
         MultiFilter(out_contig, None, min_len, max_len, None, None, out_NAndLengthfilter, None, log_NAndLengthfilter, True, True, args).submit(log_file)
         
         # Get length before and after process
@@ -1646,6 +1635,7 @@ def process_sample_after_reads_processing(R1_file, R2_file, sample_name, out_fil
         # dealing with uncontiged reads.
         if args.keep_unmerged:
             Combined(out_notcombined_R1, out_notcombined_R2, "X"*100, art_out_cutadapt ).submit(log_file)
+            # MultiFilter(in_r1, in_r2, min_len, max_len, max_n, tag, out_r1, out_r2, log_file, force_fasta, write_nb_seqs_r1_in_log, param
             MultiFilter(art_out_cutadapt, None, min_len, None, None, None, art_out_Nfilter, None, art_log_Nfilter, True, False, args).submit(log_file)
             ReplaceJoinTag(art_out_Nfilter, "X"*100, "N"*100, art_out_XtoN ).submit(log_file)
             DerepBySample(out_NAndLengthfilter + " " + art_out_XtoN, out_file, out_count, size_separator="';size='").submit(log_file)
@@ -1701,7 +1691,6 @@ def merge_primers_filters(R1_file, R2_file, sample_name, out_file, art_out_file,
             tmp_files.add(sample_name + '_flash.hist.innie')
             tmp_files.add(sample_name + '_flash.histogram.outie')
             tmp_files.add(sample_name + '_flash.histogram.innie')
-
 
         # PEAR
         elif args.merge_software == "pear":
@@ -1770,7 +1759,6 @@ def merge_primers_filters(R1_file, R2_file, sample_name, out_file, art_out_file,
             elif args.merge_software == "pear":
                 pear_cmd = Pear(R1_file, R2_file, out_contig.replace(".assembled.fastq",""), out_contig_log, out_stderr, args)
                 pear_cmd.submit(log_file)
-                
         else:
             out_contig = R1_file
 
@@ -1783,7 +1771,7 @@ def merge_primers_filters(R1_file, R2_file, sample_name, out_file, art_out_file,
             shutil.copyfile( out_contig, renamed_out_contig ) # prevent symlink problem
             Remove454prim(renamed_out_contig, out_cutadapt, log_3prim_cutadapt, err_3prim_cutadapt, args).submit(log_file)
         elif args.sequencer == "illumina" or args.sequencer == "longreads": 
-            if args.five_prim_primer and args.three_prim_primer: # Illumina standard sequencing protocol
+            if args.five_prim_primer and args.three_prim_primer: # Illumina standard sequencing protocol & longreads (PacBio, ONT)
                 Cutadapt5prim(out_contig, tmp_cutadapt, log_5prim_cutadapt, err_5prim_cutadapt, args).submit(log_file)
                 Cutadapt3prim(tmp_cutadapt, out_cutadapt, log_3prim_cutadapt, err_3prim_cutadapt, args).submit(log_file)
             else: # Custom sequencing primers. The amplicons is full length (Illumina) except PCR primers (it is use as sequencing primers). [Protocol Kozich et al. 2013]
@@ -1794,7 +1782,7 @@ def merge_primers_filters(R1_file, R2_file, sample_name, out_file, art_out_file,
         if args.three_prim_primer is not None: primers_size += len(args.three_prim_primer)
         min_len = args.min_amplicon_size - primers_size
         max_len = args.max_amplicon_size - primers_size
-        # filter on length, N 
+        # filter merged_reads on length min and max, N ==0, force fasta output, do not write nb seq in log
         MultiFilter(out_cutadapt, None, min_len, max_len, 0, None, out_NAndLengthfilter, None, log_NAndLengthfilter, True, False, args).submit(log_file)
         
         # Get length before and after process
@@ -1816,7 +1804,7 @@ def merge_primers_filters(R1_file, R2_file, sample_name, out_file, art_out_file,
                 Combined(uncomb_R1_tmp_cutadapt, uncomb_R2_tmp_cutadapt, "X"*100, art_out_cutadapt ).submit(log_file)
             else: # Custom sequencing primers. The amplicons is full length (Illumina) except PCR primers (it is use as sequencing primers). [Protocol Kozich et al. 2013]
                 Combined(out_notcombined_R1, out_notcombined_R2, "X"*100, art_out_cutadapt ).submit(log_file)
-            # filter on length, N 
+            # filter unmerged reads / artificial combined on length min only, N == 0, force fasta output, do not write nb seq in log
             MultiFilter(art_out_cutadapt, None, min_len, None, 0, None, art_out_Nfilter, None, art_log_Nfilter, True, False, args).submit(log_file)
             ReplaceJoinTag(art_out_Nfilter, "X"*100, "N"*100, art_out_XtoN ).submit(log_file)
             DerepBySample(out_NAndLengthfilter + " " + art_out_XtoN, out_file, out_count).submit(log_file)
@@ -1888,7 +1876,7 @@ def process( args ):
 
         if len(samples_names) != len(set(samples_names)):
             raise_exception( Exception( '\n\n#ERROR : Impossible to retrieve unique samples names from files. The sample name is the string before the first dot.\n\n' ))
-        
+
         nb_processses_used = min( len(R1_files), args.nb_cpus )
         
         if args.process == "swarm":
@@ -1910,11 +1898,6 @@ def process( args ):
             # Dereplicate global on combined filtered cutadapted multifiltered derep
             Logger.static_write(args.log_file, '##Sample\nAll\n##Commands\n')
             DerepGlobalMultiFasta(filtered_files, samples_names, tmp_files.add('derep_inputs.tsv'), dereplicated_fasta, tmp_count, args).submit( args.log_file )
-
-            # Check the number of sequences after filtering
-            nb_seq = get_nb_seq(dereplicated_fasta)
-            if  nb_seq == 0:
-                raise_exception( Exception( "\n\n#ERROR : The filters have eliminated all sequences (see summary for more details).\n\n" ))
 
             # Temporary files
             filename_woext = os.path.split(dereplicated_fasta)[1].split('.')[0]
@@ -1959,95 +1942,74 @@ def process( args ):
             Logger.static_write(args.log_file, "replace 50A-50C  tags by N. in: " + swarms_seeds + " out : "+ args.output_fasta +"\n")
             addNtags(swarms_seeds, args.output_fasta)
             
-
         elif args.process == "dada2":
+            ## cutadapt and filter on min length 20 and no N
             R1_cutadapted_files = [tmp_files.add(current_sample + '_cutadapt_R1.fastq.gz') for current_sample in samples_names]
             R2_cutadapted_files = [tmp_files.add(current_sample + '_cutadapt_R2.fastq.gz') for current_sample in samples_names]
-            lengths_files = [tmp_files.add(current_sample + '_lengths.json') for current_sample in samples_names]
             log_files = [tmp_files.add(current_sample + '_log.txt') for current_sample in samples_names]
             log_files2 = [tmp_files.add(current_sample + '_after_dada2_log.txt') for current_sample in samples_names]
 
             if nb_processses_used == 1:
-                clean_before_reads_processing_process_multiples_files( R1_files, R2_files, samples_names, R1_cutadapted_files, R2_cutadapted_files, lengths_files, log_files, args )
+                clean_before_reads_processing_process_multiples_files( R1_files, R2_files, samples_names, R1_cutadapted_files, R2_cutadapted_files, log_files, args )
             else:
-                parallel_submission( clean_before_reads_processing_process_multiples_files, R1_files, R2_files, samples_names, R1_cutadapted_files, R2_cutadapted_files, lengths_files, log_files, nb_processses_used, args)
-            ## Write summary
+                parallel_submission( clean_before_reads_processing_process_multiples_files, R1_files, R2_files, samples_names, R1_cutadapted_files, R2_cutadapted_files, log_files, nb_processses_used, args)
+
+            ## Write first part summary
             log_append_files( args.log_file, log_files )
-            
+
+            ## DADA2Core
             R_stderr = tmp_files.add("dada2.stderr")
             tmp_output_filenames = tmp_files.add("tmp_output_filenames")
             Logger.static_write(args.log_file, '##Sample\nAll\n##Commands\n')
             R1_files = [os.path.abspath(file) for file in R1_files]
             R2_files = [os.path.abspath(file) for file in R2_files]
+            R1_denoised_files = [tmp_files.add(current_sample + '_cutadapt_denoised_R1.fastq') for current_sample in samples_names]
+            R2_denoised_files = [tmp_files.add(current_sample + '_cutadapt_denoised_R2.fastq') for current_sample in samples_names]
 
             # Important thing, we manage empty files if any
             Logger.static_write(args.log_file,"# Check for empty files at this step\n")
-            n=0
             R1_cutadapted_files_notempty = list(R1_cutadapted_files)
             R2_cutadapted_files_notempty = list(R2_cutadapted_files)
-            R1_empty_files = list()
-            R2_empty_files = list()
-            for R1file in R1_cutadapted_files:
-                if is_empty_compressed_file(R1file) or is_empty_compressed_file(R2_cutadapted_files[n]):
+            for i, R1file in enumerate(R1_cutadapted_files):
+                s_name = samples_names[i]
+                if is_empty_compressed_file(R1file) or is_empty_compressed_file(R2_cutadapted_files[i]):
                     R1_cutadapted_files_notempty.remove(R1file)
-                    R1_empty_files.append(R1file)
-                    R2_cutadapted_files_notempty.remove(R2_cutadapted_files[n])
-                    R2_empty_files.append(R2_cutadapted_files[n])
-                    Logger.static_write(args.log_file,R1file+" has lost all its reads. It will not be used by DADA2 process but will be kept throughout the process \n")
-                n+=1
-            if len(R1_cutadapted_files_notempty) == 0:
-                raise_exception( Exception( '\n\n#ERROR : All samples are empty before running dada2! Please check them\n\n' ))
+                    R2_cutadapted_files_notempty.remove(R2_cutadapted_files[i])
+                    Logger.static_write(args.log_file,s_name + " has lost all its reads. It will not be used by DADA2 process but will be kept throughout the process \n")
 
-            try:
-                if not args.already_contiged:
-                    Dada2Core(R1_cutadapted_files_notempty, R2_cutadapted_files_notempty, output_dir, tmp_output_filenames, R_stderr, args).submit(args.log_file)
-                else:
-                    Dada2Core(R1_cutadapted_files_notempty, None, output_dir, tmp_output_filenames, R_stderr, args).submit(args.log_file)
-            except subprocess.CalledProcessError as e:
-                f = open(R_stderr,"r")
-                print(f.read())
-                raise_exception( Exception( "\n\n#ERROR : "+ "Error while running DADA2 \n\n" ))
-            
-            R1_files = list()
-            R2_files = list()
-            
-            # Now we add empty files to the list of filenames, and add them in the lists of files in the right place
-            n=0
-            with open(tmp_output_filenames) as FH_input:
-                for li in FH_input:
-                    li = li.strip().split(',')
-                    sample_name = os.path.basename(li[0]).replace("_cutadapt_denoised_R1.fastq","")
-                    sample_filename = sample_name+"_cutadapt_R1.fastq.gz"
-                    sample_filename_original = os.path.basename(R1_cutadapted_files[n])
-                    if sample_filename_original != sample_filename:
-                         n+=1
-                         R1_files.append(os.path.join(output_dir,sample_filename_original.replace("_cutadapt_R1.fastq.gz","")+"_cutadapt_denoised_R1.fastq"))
-                         ff = open(os.path.join(output_dir,sample_filename_original.replace("_cutadapt_R1.fastq.gz","")+"_cutadapt_denoised_R1.fastq"),"w")
-                         ff.close()
-                         if not args.already_contiged:
-                             R2_files.append(os.path.join(output_dir,sample_filename_original.replace("_cutadapt_R2.fastq.gz","")+"_cutadapt_denoised_R2.fastq"))
-                             ff = open(os.path.join(output_dir,sample_filename_original.replace("_cutadapt_R2.fastq.gz","")+"_cutadapt_denoised_R2.fastq"),"w")
-                             ff.close()
-                    R1_files.append(li[0])
+            if len(R1_cutadapted_files_notempty) != 0:
+                try:
                     if not args.already_contiged:
-                        R2_files.append(li[1])
-                    n+=1
-            
+                        Dada2Core(R1_cutadapted_files_notempty, R2_cutadapted_files_notempty, output_dir, tmp_output_filenames, R_stderr, args).submit(args.log_file)
+                    else:
+                        Dada2Core(R1_cutadapted_files_notempty, None, output_dir, tmp_output_filenames, R_stderr, args).submit(args.log_file)
+                except subprocess.CalledProcessError as e:
+                    f = open(R_stderr,"r")
+                    print(f.read())
+                    raise_exception( Exception( "\n\n#ERROR : "+ "Error while running DADA2 \n\n" ))
+
+            # create denoised files for samples not processed by DADA2 (empty files)
+            for i, R1file in enumerate(R1_denoised_files):
+                if not os.path.exists(R1file):
+                    open(R1file, 'w').close()
+                    if not args.already_contiged:
+                        open(R2_denoised_files[i], 'w').close()
+
+            ## merge pairs, filter on min and max length
             filtered_files = [tmp_files.add(current_sample + '_filter.fasta') for current_sample in samples_names]
-            
             art_filtered_files = [tmp_files.add(current_sample + '_artComb_filter.fasta') for current_sample in samples_names]
-            
-            nb_processses_used = min( len(R1_files), args.nb_cpus ) # samples number may have changed
+            lengths_files = [tmp_files.add(current_sample + '_lengths.json') for current_sample in samples_names]
+
             if nb_processses_used == 1:
                 if not args.already_contiged:
-                    process_sample_after_reads_processing_multiple_files( R1_files, R2_files, samples_names, filtered_files, art_filtered_files, lengths_files, log_files2, args )
+                    process_sample_after_reads_processing_multiple_files( R1_denoised_files, R2_denoised_files, samples_names, filtered_files, art_filtered_files, lengths_files, log_files2, args )
                 else:
-                    process_sample_after_reads_processing_multiple_files( R1_files, None, samples_names, filtered_files, art_filtered_files, lengths_files, log_files2, args )
+                    process_sample_after_reads_processing_multiple_files( R1_denoised_files, None, samples_names, filtered_files, art_filtered_files, lengths_files, log_files2, args )
             else:
                 if not args.already_contiged:
-                    parallel_submission( process_sample_after_reads_processing_multiple_files, R1_files, R2_files, samples_names, filtered_files, art_filtered_files, lengths_files, log_files2, nb_processses_used, args)
+                    parallel_submission( process_sample_after_reads_processing_multiple_files, R1_denoised_files, R2_denoised_files, samples_names, filtered_files, art_filtered_files, lengths_files, log_files2, nb_processses_used, args)
                 else:
-                    parallel_submission( process_sample_after_reads_processing_multiple_files, R1_files, None, samples_names, filtered_files, art_filtered_files, lengths_files, log_files2, nb_processses_used, args)
+                    parallel_submission( process_sample_after_reads_processing_multiple_files, R1_denoised_files, None, samples_names, filtered_files, art_filtered_files, lengths_files, log_files2, nb_processses_used, args)
             #log_files.append(log_files_after_dada2)
 
             # Write summary
@@ -2057,11 +2019,6 @@ def process( args ):
             Logger.static_write(args.log_file, '##Sample\nAll\n##Commands\n')
             DerepGlobalMultiFasta(filtered_files, samples_names, tmp_files.add('derep_inputs.tsv'), dereplicated_fasta, tmp_count, args).submit( args.log_file )
 
-            # Check the number of sequences after filtering
-            nb_seq = get_nb_seq(dereplicated_fasta)
-            if  nb_seq == 0:
-                raise_exception( Exception( "\n\n#ERROR : The filters have eliminated all sequences (see summary for more details).\n\n" ))
-            
             # Sort FASTA and count file to have the most abundant sequences at the top
             sort_fasta_and_count(dereplicated_fasta, tmp_count, args.output_fasta, tmp_count_sorted)
             # Finally generate the BIOM file from sorted FASTA and count files
@@ -2087,11 +2044,6 @@ def process( args ):
             Logger.static_write(args.log_file, '##Sample\nAll\n##Commands\n')
             DerepGlobalMultiFasta(filtered_files, samples_names, tmp_files.add('derep_inputs.tsv'), dereplicated_fasta, tmp_count, args).submit( args.log_file )
             
-            # Check the number of sequences after filtering
-            nb_seq = get_nb_seq(dereplicated_fasta)
-            if  nb_seq == 0:
-                raise_exception( Exception( "\n\n#ERROR : The filters have eliminated all sequences (see summary for more details).\n\n" ))
-
             sort_fasta_and_count(dereplicated_fasta, tmp_count, args.output_fasta, tmp_count_sorted)
             # Finally generate the BIOM file from sorted FASTA and count files
             to_biom(tmp_count_sorted, args.output_biom, args.process)
@@ -2103,15 +2055,15 @@ def process( args ):
         else:
             summarise_results( samples_names, lengths_files, args.output_biom, depth_file, None, log_files, None, args )
 
+        # Check the number of sequences after filtering
+        nb_seq = get_nb_seq(dereplicated_fasta)
+        if  nb_seq == 0:
+            raise_exception( Exception( "\n\n#ERROR : The filters have eliminated all sequences (see HTML summary for more details : " + args.html + ").\n\n" ))
+
 
     finally:
         if not args.debug:
             tmp_files.deleteAll()
-            if args.process == "dada2":
-                for f in R1_files:
-                    os.remove(f)
-                for f in R2_files:
-                    os.remove(f)
 
 ##################################################################################################################################################
 #
@@ -2213,7 +2165,7 @@ if __name__ == "__main__":
     #     Illumina inputs
     group_illumina_input = parser_illumina.add_argument_group( 'Inputs' )
     group_illumina_input.add_argument('--samples-names', type=spl_name_type, nargs='+', default=None, help='The sample name for each R1/R2-files.' )
-    group_illumina_input.add_argument('--input-archive', default=None, help='The tar file containing R1 file and R2 file for each sample.' )
+    group_illumina_input.add_argument('--input-archive', default=None, help='The tar file containing R1 file and R2 file for each sample.sample_name will be the fastq prefix string until the first dot.' )
     group_illumina_input.add_argument('--input-R1', required=None, nargs='+', help='The R1 sequence file for each sample (format: fastq).' )
     group_illumina_input.add_argument('--input-R2', required=None, nargs='+', help='The R2 sequence file for each sample (format: fastq).' )
     group_illumina_input.set_defaults( sequencer='illumina' )
