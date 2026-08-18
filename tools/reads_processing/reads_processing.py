@@ -1432,8 +1432,8 @@ def get_nb_seq( reads_file ):
 
     FH_input.close()
     return int(nb_seq)
-
-def clean_before_reads_processing_process_multiples_files(R1_files, R2_files, samples_names, R1_out_files, R2_out_files, log_files, args):
+    # lengtgs_files are useless here but imposed by parallel_submission function which need all inputs for all functions that can be called in parallel. Temporary solution : keep this parameter
+def clean_before_reads_processing_process_multiples_files(R1_files, R2_files, samples_names, R1_out_files, R2_out_files, lengths_files, log_files, args):
     """
     @summary: Remove primers and apply filters on sequences of all samples.
     @param R1_files: [list] List of path to reads 1 fastq files.
@@ -1441,16 +1441,17 @@ def clean_before_reads_processing_process_multiples_files(R1_files, R2_files, sa
     @param samples_names: [list] The list of sample name for each R1/R2-files.
     @param R1_out_files: [list] List of path to output reads 1 fastq files.
     @param R2_out_files: [list] List of path to output reads 2 fastq files.
+    @param lengths_files: [list] List of path to the outputted files containing the sequences lengths.
     @param log_files: [list] List of path to the outputted log (one by sample). It contains a trace of all the operations and results.
     @param args: [Namespace] Global parameters.
     """
     for idx in range(len(R1_files)):
         if args.already_contiged:
-            clean_before_reads_processing_process( R1_files[idx], None, samples_names[idx], R1_out_files[idx], None, log_files[idx], args )
+            clean_before_reads_processing_process( R1_files[idx], None, samples_names[idx], R1_out_files[idx], None, lengths_files[idx], log_files[idx], args )
         else:
-            clean_before_reads_processing_process( R1_files[idx], R2_files[idx], samples_names[idx], R1_out_files[idx], R2_out_files[idx], log_files[idx], args )
+            clean_before_reads_processing_process( R1_files[idx], R2_files[idx], samples_names[idx], R1_out_files[idx], R2_out_files[idx], lengths_files[idx], log_files[idx], args )
 
-def clean_before_reads_processing_process(R1_file, R2_file, sample_name, R1_out_file, R2_out_file, log_file, args):
+def clean_before_reads_processing_process(R1_file, R2_file, sample_name, R1_out_file, R2_out_file, lengths_file, log_file, args):
     """
     @summary: Remove primers and apply filters from one sample.
     @param R1_file: [str] Path to reads 1 fastq file or contiged file of the sample.
@@ -1815,7 +1816,7 @@ def merge_primers_filters(R1_file, R2_file, sample_name, out_file, art_out_file,
         if not args.debug:
             tmp_files.deleteAll()
 
-def parallel_submission( function, R1_files, R2_files, samples_names, filtered_files, art_filtered_files, length_files, log_files, nb_processses_used, args):
+def parallel_submission( function, R1_files, R2_files, samples_names, filtered_files, art_filtered_files, lengths_files, log_files, nb_processses_used, args):
     processes = [{'process':None, 'R1_files':[], 'R2_files':[], 'samples_names':[], 'filtered_files':[], 'art_filtered_files':[], 'lengths_files':[], 'log_files':[]} for idx in range(nb_processses_used)]
     # Set processes
     for idx in range(len(R1_files)):
@@ -1826,7 +1827,7 @@ def parallel_submission( function, R1_files, R2_files, samples_names, filtered_f
         processes[process_idx]['samples_names'].append(samples_names[idx])
         processes[process_idx]['filtered_files'].append(filtered_files[idx])
         processes[process_idx]['art_filtered_files'].append(art_filtered_files[idx])
-        processes[process_idx]['lengths_files'].append(length_files[idx])
+        processes[process_idx]['lengths_files'].append(lengths_files[idx])
         processes[process_idx]['log_files'].append(log_files[idx])
     # Launch processes
     for current_process in processes:
@@ -1946,13 +1947,14 @@ def process( args ):
             ## cutadapt and filter on min length 20 and no N
             R1_cutadapted_files = [tmp_files.add(current_sample + '_cutadapt_R1.fastq.gz') for current_sample in samples_names]
             R2_cutadapted_files = [tmp_files.add(current_sample + '_cutadapt_R2.fastq.gz') for current_sample in samples_names]
+            lengths_files = [tmp_files.add(current_sample + '_lengths.json') for current_sample in samples_names]
             log_files = [tmp_files.add(current_sample + '_log.txt') for current_sample in samples_names]
             log_files2 = [tmp_files.add(current_sample + '_after_dada2_log.txt') for current_sample in samples_names]
 
             if nb_processses_used == 1:
-                clean_before_reads_processing_process_multiples_files( R1_files, R2_files, samples_names, R1_cutadapted_files, R2_cutadapted_files, log_files, args )
+                clean_before_reads_processing_process_multiples_files( R1_files, R2_files, samples_names, R1_cutadapted_files, R2_cutadapted_files, lengths_files, log_files, args )
             else:
-                parallel_submission( clean_before_reads_processing_process_multiples_files, R1_files, R2_files, samples_names, R1_cutadapted_files, R2_cutadapted_files, log_files, nb_processses_used, args)
+                parallel_submission( clean_before_reads_processing_process_multiples_files, R1_files, R2_files, samples_names, R1_cutadapted_files, R2_cutadapted_files, lengths_files, log_files, nb_processses_used, args)
 
             ## Write first part summary
             log_append_files( args.log_file, log_files )
@@ -1998,7 +2000,6 @@ def process( args ):
             ## merge pairs, filter on min and max length
             filtered_files = [tmp_files.add(current_sample + '_filter.fasta') for current_sample in samples_names]
             art_filtered_files = [tmp_files.add(current_sample + '_artComb_filter.fasta') for current_sample in samples_names]
-            lengths_files = [tmp_files.add(current_sample + '_lengths.json') for current_sample in samples_names]
 
             if nb_processses_used == 1:
                 if not args.already_contiged:
@@ -2024,6 +2025,7 @@ def process( args ):
             # Finally generate the BIOM file from sorted FASTA and count files
             to_biom(tmp_count_sorted, args.output_biom, args.process)
             
+        # preprocess-only mode
         else:
             # Tmp files
             filtered_files = [tmp_files.add(current_sample + '_filtered.fasta') for current_sample in samples_names]
