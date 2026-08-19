@@ -31,6 +31,11 @@ import subprocess
 from contextlib import contextmanager
 from subprocess import Popen, PIPE
 
+# Single source of truth for the FROGS release version. Every tool sets its own
+# __version__ from this constant (via `from frogsUtils import *`), so a release
+# bump only needs to be changed here.
+FROGS_VERSION = "5.2.0"
+
 
 def get_tax_consensus( taxonomies ):
     """

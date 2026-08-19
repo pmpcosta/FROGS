@@ -3,7 +3,6 @@
 __author__ = 'Ta Thi Ngan - SIGENAE/BABI & Maria Bernard - SIGENAE/GABI'
 __copyright__ = 'Copyright (C) 2025 INRAE'
 __license__ = 'GNU General Public License'
-__version__ = '5.1.0'
 __email__ = 'frogs-support@inrae.fr'
 __status__ = 'prod'
 
@@ -21,6 +20,7 @@ for _lib in (os.path.join(os.path.dirname(CURRENT_DIR), "lib"),
         break
 
 from frogsUtils import *
+__version__ = FROGS_VERSION
 _env = set_frogs_env(__file__)
 LIBR_DIR, THEME_DIR = _env['LIBR_DIR'], _env['THEME_DIR']
 ##################################################################################################################################################
