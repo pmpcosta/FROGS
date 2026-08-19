@@ -167,7 +167,7 @@
 				titles.push('% kept');
 
 				let columns = [];
-
+				
 				// 1ère colonne : checkbox (plugin)
 				if(checkBox){
 					columns.push({
@@ -181,10 +181,21 @@
 
 				// Colonnes restantes
 				titles.forEach((title, idx)=>{
+
+					const isNumeric = title !== "Sample name";
+					
 					columns.push({
 						field: 'col'+idx,
 						title: title,
-						sortable: true
+						sortable: true,
+						...(isNumeric && {
+							formatter: function(value) {
+								return numberDisplay(value);
+							},
+							sorter: function(a, b) {
+								return Number(a) - Number(b);
+							}
+						})
 					});
 				});
 
@@ -195,7 +206,7 @@
 
 					// Sample name + before process
 					row['col0'] = sample_name;
-					row['col1'] = numberDisplay(filters_by_sample["before process"][sample_name]); // <-- important !
+					row['col1'] = filters_by_sample["before process"][sample_name];
 
 					// Catégories dynamiques
 					let last_idx = 0;
@@ -204,15 +215,15 @@
 						let col_idx = titles.indexOf(cat);
 						if (cat in filters[sample_name]) {
 							last_idx = cat_idx;
-							row['col' + col_idx] = numberDisplay(filters[sample_name][cat]);
+							row['col' + col_idx] = filters[sample_name][cat];
 						} 
 					}
 
 					// % kept
-					row['col' + (titles.length - 1)] = numberDisplay(
+					row['col' + (titles.length - 1)] = 
 						(filters[sample_name][filters_categories[last_idx]] * 100) /
 						filters_by_sample["before process"][sample_name] || 0
-					);
+					;
 
 					rows.push(row);
 					

@@ -47,6 +47,16 @@
 			var frogs_tool = ###FROGS_TOOL### ;
 			var detection_categories = ###DETECTION_CATEGORIES### ;
 			var detection_series = ###DETECTION_DATA### ;
+			detection_series.forEach(series => {
+				series.data = series.data.map(value => {
+					if (value === "NA") return null;
+					const number = Number(value);
+					if (!Number.isFinite(number)) {
+						return value;
+					}
+					return Math.round(number * 100) / 100;
+				});
+			});
 			var remove_info = ###REMOVE_DATA### ;
 
 			/////////// Line plot
@@ -164,16 +174,16 @@
 				const alignmentData = detection_series.map(cluster => ({
 					name: cluster.name,
 					value: [
-							parseFloat(cluster.data[5]), // x : NSTI value
-							parseFloat(cluster.data[11].split(" ")[0]) // y : % identity
+							cluster.data[5], // x : NSTI value
+							cluster.data[11] // y : % identity
 						]
 				}));
 
 				const coverageData = detection_series.map(cluster => ({
 					name: cluster.name,
 					value:[
-							parseFloat(cluster.data[5]), // x : NSTI value
-							parseFloat(cluster.data[12].split(" ")[0]) // y : % coverage
+							cluster.data[5], // x : NSTI value
+							cluster.data[12] // y : % coverage
 						]
 				}));
 
@@ -349,16 +359,16 @@
 				const alignmentData = detection_series.map(cluster => ({
 					name: cluster.name,
 					value: [
-							parseFloat(cluster.data[5]), // x : NSTI value
-							parseFloat(cluster.data[11].split(" ")[0]) // y : % identity
+							cluster.data[5], // x : NSTI value
+							cluster.data[11] // y : % identity
 						]
 				}));
 
 				const coverageData = detection_series.map(cluster => ({
 					name: cluster.name,
 					value:[
-							parseFloat(cluster.data[5]), // x : NSTI value
-							parseFloat(cluster.data[12].split(" ")[0]) // y : % coverage
+							cluster.data[5], // x : NSTI value
+							cluster.data[12] // y : % coverage
 						]
 				}));
 

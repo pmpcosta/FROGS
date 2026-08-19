@@ -3,14 +3,18 @@
  * @param pValue {Float} The number to process.
  * @return {String} The string representation (example: 12856892.11111 => 12,856,892.11).
  */
-var numberDisplay = function( pValue ){
-	var new_val = "" ;
-	if( ("" + pValue + "").indexOf(".") != -1 ){
-		new_val = pValue.toFixed(2).replace(/(\d)(?=(\d{3})+\b)/g, '$1,');
-	} else {
-		new_val = pValue.toFixed().replace(/(\d)(?=(\d{3})+\b)/g, '$1,');
-	}
-	return new_val ;
+var numberDisplay = function(pValue) {
+    pValue = Number(pValue);
+
+    if (!Number.isFinite(pValue)) {
+        return "";
+    }
+
+    const decimals = Number.isInteger(pValue) ? 0 : 2;
+
+    return pValue
+        .toFixed(decimals)
+        .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
 function numericSorter(a, b) {
