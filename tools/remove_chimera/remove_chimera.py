@@ -151,8 +151,8 @@ def write_summary( summary_file, results_chimera, depth_file, biom_file):
             if in_detection_metrics:
                 if section_first_line:
                     line_fields = line[1:].split("\t")[1:]
-                    line_fields.insert(1,"%  of clusters kept")
-                    line_fields.insert(3,"%  of cluster abundance kept")
+                    line_fields.insert(1,"%  of kept clusters")
+                    line_fields.insert(3,"%  of kept cluster abundance")
                     detection_categories = line_fields
                     section_first_line = False
                 else:

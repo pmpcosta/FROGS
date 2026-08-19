@@ -95,17 +95,17 @@ def write_summary( samples_names, sample_logs, log_remove_global, log_remove_spl
 
     FH_out.write( '##Metrics by sample\n' )
     # FH_out.write( "\t".join(['#Sample name', 'Kept nb', 'Kept abundance', 'Removed nb', 'Removed abundance', 'Abundance of the most abundant removed', 'Detected nb', 'Detected abundance', 'Abundance of the most abundant detected']) + "\n" )
-    FH_out.write( "\t".join(['#Sample name', "Clusters kept", "Cluster abundance kept", "Chimeric clusters removed", "Chimeric abundance removed", "Abundance of the most abundant chimera removed", "Individual chimera detected", "Individual chimera abundance detected", "Abundance of the most abundant individual chimera detected"]) + "\n" )
+    FH_out.write( "\t".join(['#Sample name', "Number of kept clusters", "Abundance of kept clusters", "Number of chimeric removed clusters", "Abundance of chimeric removed clusters", "Abundance of the most abundant removed chimera"]) + "\n" )#, "Number of individual detected chimera", "Abundance of individual detected chimera", "Abundance of the most abundant individual detected chimera"]) + "\n" )
     for sample in sorted(samples_names):
         sample_remove_results = "\t".join(map(str, [sample,
                                                     log_remove_spl[sample]['nb_kept'],
                                                     log_remove_spl[sample]['kept_abundance'],
                                                     log_remove_spl[sample]['nb_removed'],
                                                     log_remove_spl[sample]['removed_abundance'],
-                                                    log_remove_spl[sample]['removed_max_abundance'],
-                                                    detection_results[sample]['nb_chimera'],
-                                                    detection_results[sample]['chimera_abundance'],
-                                                    detection_results[sample]['chimera_max_abundance'],
+                                                    log_remove_spl[sample]['removed_max_abundance']#,
+                                                    #detection_results[sample]['nb_chimera'],
+                                                    #detection_results[sample]['chimera_abundance'],
+                                                    #detection_results[sample]['chimera_max_abundance'],
                                                     ]))
         FH_out.write( sample_remove_results + "\n" )
     FH_out.write( "\n" )
