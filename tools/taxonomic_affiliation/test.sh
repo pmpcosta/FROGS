@@ -41,7 +41,7 @@ echo "#Blast and Needleall alignment and RDP kmer affiliation methods"
 
 # create empty affi ITS vs 16S db
 echo "#Blast and Needleall alignment affiliation methods wrong db to create empty affiliation"
-./taxonomic_affiliation.py --nb-cpus 4 ---reference data/db.fasta \
+./taxonomic_affiliation.py --nb-cpus 4 --reference data/db.fasta \
                      --input-biom data/ITS1_dataset/filters_modified.biom --input-fasta data/ITS1_dataset/filters_modified.fasta \
                      --output-biom test/empty_affiliation.biom \
                      --html test/empty_affiliation.html --log-file test/empty_affiliation.log
