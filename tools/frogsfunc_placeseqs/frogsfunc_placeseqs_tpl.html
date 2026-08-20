@@ -302,29 +302,31 @@
 				pieChart_Abundance = recreateChart(pieChart_Abundance, "abundance-filtered", pieChart_Abundance_options, CURRENT_THEME, 600);
 				
 				var myseries = [
-					{
-						name: 'ASVs',
-						type: 'line',
-						yAxisIndex: 0, // axe droit
-						data: step_nsti.map((x, i) => series[0].data[i]),
-						itemStyle: { color: paletteColors10[CURRENT_THEME][0] },
-						lineStyle: { color: paletteColors10[CURRENT_THEME][0] }
-					},
-					{
+				{
 						name: 'Sequences',
 						type: 'line',
-						yAxisIndex: 1, // axe gauche
+						yAxisIndex: 0, // axe gauche
 						data: step_nsti.map((x, i) => series[1].data[i]),
 						itemStyle: { color: paletteColors10[CURRENT_THEME][1] },
 						lineStyle: { color: paletteColors10[CURRENT_THEME][1] }
+					},
+					{
+						name: 'ASVs',
+						type: 'line',
+						yAxisIndex: 1, // axe droit
+						data: step_nsti.map((x, i) => series[0].data[i]),
+						itemStyle: { color: paletteColors10[CURRENT_THEME][0] },
+						lineStyle: { color: paletteColors10[CURRENT_THEME][0] }
 					}
+					
 				];
 				var y_axis_infos = [
 					{
 						type: 'value',
 						nameLocation: 'center',
+						nameRotate: -90,
 						name: 'Number of kept sequences',
-						position: 'left',
+						position: 'right',
 						alignTicks: true,
 						axisLabel: { formatter: '{value}' },
 						axisLine: {
@@ -336,10 +338,9 @@
 					},
 					{
 						type: 'value',
-						nameRotate: -90,
 						nameLocation: 'center',
-						name: 'Number of ketp ASVs',
-						position: 'right',
+						name: 'Number of kept ASVs',
+						position: 'left',
 						alignTicks: true,
 						axisLine: {
 							show: true,
