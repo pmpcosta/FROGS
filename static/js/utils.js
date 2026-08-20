@@ -863,7 +863,8 @@ function pieOption(value_1, value_2, label_1, label_2, title, unit, value_3 = nu
         { value: value_2, name: label_2 }
         ];
     if (value_3 !== null && label_3 !== null) {
-        data.push({ value: value_3, name: label_3 });
+        //data.push({ value: value_3, name: label_3 });
+        data.splice(1, 0, { value: value_3, name: label_3 });
     }
     
     let option = {
