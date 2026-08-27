@@ -65,17 +65,17 @@ def get_cleaned_sp( species_name ):
         new_species_name = "unknown species"
     else:
         # Remove strain information
-        pattern = re.compile( '^([^\s]+ sp\.).+' )
+        pattern = re.compile( r'^([^\s]+ sp\.).+' )
         matches = pattern.match( new_species_name )
         if matches is not None:
             new_species_name = matches.group(1)
         else:
-            pattern = re.compile( '^([^\s]+ [^\s]+) subsp\.' )
+            pattern = re.compile( r'^([^\s]+ [^\s]+) subsp\.' )
             matches = pattern.match( new_species_name )
             if matches is not None:
                 new_species_name = matches.group(1)
             else:
-                pattern = re.compile( '(.+) DSMY? \d+$' )
+                pattern = re.compile( r'(.+) DSMY? \d+$' )
                 matches = pattern.match( new_species_name )
                 if matches is not None:
                     new_species_name = matches.group(1)
@@ -113,7 +113,7 @@ def silva_tax_2_tree( taxonomy_file, authorized_ranks, domains_filtered=None ):
     for line in FH_tax:
         if line.strip() != "":
             # Parse line
-            matches = re.search( "^(.+);\s+(\d+)\s+([^\s]+)", line.strip() )
+            matches = re.search( r"^(.+);\s+(\d+)\s+([^\s]+)", line.strip() )
             if matches is not None:
                 evaluated_taxonomy = matches.group(1).split(";")
                 evaluated_id = matches.group(2)

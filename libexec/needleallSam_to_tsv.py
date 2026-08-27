@@ -79,7 +79,7 @@ def process(params):
         evalue=str(-1)
 
         cigar=l[5]
-        cigarettes = re.findall('[\d]{0,}[A-Z]{1}', cigar)
+        cigarettes = re.findall(r'[\d]{0,}[A-Z]{1}', cigar)
         # external gap gives sstart and ssend
         if cigarettes[0].endswith("D"):
             sstart=str(int(cigarettes[0][:-1])+1)

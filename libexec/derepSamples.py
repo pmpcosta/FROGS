@@ -316,7 +316,7 @@ if __name__ == "__main__":
 
         # List length
         for item in sorted(os.listdir(working_dir)):
-            if os.path.isfile(os.path.join(working_dir, item)) and re.match(process_prefix + 'tmp_.+_length_\d+.fasta', item):
+            if os.path.isfile(os.path.join(working_dir, item)) and re.match(process_prefix + r'tmp_.+_length_\d+.fasta', item):
                 current_length = item.rsplit('_length_', 1)[1][:-6]
                 lengths[current_length] = True
 
@@ -353,12 +353,12 @@ if __name__ == "__main__":
         FH_count.write( "#id\t" + "\t".join(args.samples_names) + "\n" )
         for item in sorted(os.listdir(working_dir)):
             if os.path.isfile(os.path.join(working_dir, item)):
-                if re.match(process_prefix + 'tmp_count_\d+.tsv', item):
+                if re.match(process_prefix + r'tmp_count_\d+.tsv', item):
                     FH_count_part = open(os.path.join(working_dir, item), 'rt')
                     for line in FH_count_part:
                         FH_count.write( line )
                     FH_count_part.close()
-                elif re.match(process_prefix + 'tmp_derep_\d+.fasta', item):
+                elif re.match(process_prefix + r'tmp_derep_\d+.fasta', item):
                     FH_derepli_part = open(os.path.join(working_dir, item), 'rt')
                     for line in FH_derepli_part:
                         FH_derepli.write( line )
@@ -369,5 +369,5 @@ if __name__ == "__main__":
         # Delete tmp files
         if not args.debug:
             for item in sorted(os.listdir(working_dir)):
-                if os.path.isfile(os.path.join(working_dir, item)) and (re.match(process_prefix + 'tmp_.+_length_\d+.fasta', item) or re.match(process_prefix + 'tmp_count_\d+.tsv', item) or re.match(process_prefix + 'tmp_sample_.+.fasta', item) or re.match(process_prefix + 'tmp_derep_\d+.fasta', item)):
+                if os.path.isfile(os.path.join(working_dir, item)) and (re.match(process_prefix + r'tmp_.+_length_\d+.fasta', item) or re.match(process_prefix + r'tmp_count_\d+.tsv', item) or re.match(process_prefix + 'tmp_sample_.+.fasta', item) or re.match(process_prefix + r'tmp_derep_\d+.fasta', item)):
                     os.remove(os.path.join(working_dir, item))
