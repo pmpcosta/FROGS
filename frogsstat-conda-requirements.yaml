@@ -1,0 +1,20 @@
+channels:
+  - conda-forge
+  - bioconda
+
+dependencies:
+  # FROGS
+  - frogs =5.2.0
+
+  # R
+  - r-base =4.5.3
+  - r-essentials =4.5
+  - r-plotly =4.12.1
+  - r-gridextra =2.3.1
+  - r-dt =0.34.0
+  - r-optparse =1.8.2
+  - r-sessioninfo =1.2.4
+
+  # Bioconductor
+  - bioconductor-phyloseq =1.54.0
+  - bioconductor-deseq2 =1.50.2
