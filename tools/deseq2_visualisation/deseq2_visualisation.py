@@ -118,14 +118,12 @@ if __name__ == "__main__":
         R_stderr = tmpFiles.add("R.stderr")
         html=os.path.abspath(args.html)
         if args.analysis_type == "ASV":
-            if args.output_ipath_over is not None or args.output_ipath_under is not None:
-                parser.error("\n\n#ERROR : --ipath-over and --ipath-under only available for FUNCTION analysis. ")
             Rscript(abundance_data, dds, args.var_exp, args.mod1, args.mod2, args.padj, html, args.analysis_type, R_stderr, None, None, None, None ).submit(args.log_file)
         elif args.analysis_type == "FUNCTION":
             output_ipath_over = os.path.abspath(args.output_ipath_over)
             output_ipath_under = os.path.abspath(args.output_ipath_under)
-            svg_ipath_file_over  = os.path.abspath(Path(args.output_ipath_over).stem + ".svg")
-            svg_ipath_file_under  = os.path.abspath(Path(args.output_ipath_under).stem + ".svg")
+            svg_ipath_file_over  = str(Path(output_ipath_over).with_suffix(".svg"))
+            svg_ipath_file_under = str(Path(output_ipath_under).with_suffix(".svg"))
 
             Rscript(abundance_data, dds, args.var_exp, args.mod1, args.mod2, args.padj, html, args.analysis_type, R_stderr, output_ipath_over, output_ipath_under, svg_ipath_file_over, svg_ipath_file_under).submit(args.log_file)
     
