@@ -36,12 +36,13 @@ class BIOM_sampling(Cmd):
     """
     @summary: Random sampling in each sample.
     """
-    def __init__(self, in_biom, out_biom, nb_read, sampling_by_min, delete_samples):
+    def __init__(self, in_biom, out_biom, nb_read, sampling_by_min, delete_samples, seed=None):
         """
         @param in_biom: [str] Path to BIOM file.
         @param out_biom: [str] Path to output BIOM file.
         @param nb_read : [int] Number of reads per sample.
         @param sampling_by_min : [boolean] Sampling by the number of the smallest sample.
+        @param seed : [int] Seed for the random number generator, to make the sampling reproducible.
         """
         argument = ''
         if nb_read is not None:
@@ -50,6 +51,8 @@ class BIOM_sampling(Cmd):
             argument = " --sampling-by-min "
         if delete_samples:
             argument += " --delete-samples"
+        if seed is not None:
+            argument += " --seed " + str(seed)
         Cmd.__init__( self,
                       "biomTools.py",
                       "Random sampling in each sample.",
@@ -247,6 +250,7 @@ if __name__ == "__main__":
     parser.add_argument('--num-reads', type=int, help="Number of sampled sequences by sample.")
     parser.add_argument('--sampling-by-min', default=False, action='store_true', help='Sampling by the number of sequences of the smallest sample. [Default: %(default)s]' )
     parser.add_argument('--delete-samples', default=False, action='store_true', help='Delete samples that have a number of sequences below the selected filter. [Default: %(default)s]')
+    parser.add_argument('--seed', type=int, default=20160125, help='Seed for the random number generator, to make the random sampling reproducible. [Default: %(default)s]')
     
     
     # Inputs
@@ -275,7 +279,7 @@ if __name__ == "__main__":
         if args.num_reads is None and not args.sampling_by_min:
             raise_exception( Exception('\n\n#ERROR : --sampling-by-min or --num-reads must be provided.\n\n'))
 
-        BIOM_sampling(args.input_biom, args.output_biom, args.num_reads, args.sampling_by_min, args.delete_samples).submit(args.log_file)
+        BIOM_sampling(args.input_biom, args.output_biom, args.num_reads, args.sampling_by_min, args.delete_samples, args.seed).submit(args.log_file)
         write_log(args.input_biom, args.num_reads, args.output_biom, tmp_subsampling)
         Logger.static_write(args.log_file,'\tend: ' + time.strftime("%d %b %Y %H:%M:%S", time.localtime()) + '\n\n' )
         tmp_fastaUpdate = tmp_files.add( 'tmp_fasta_update.log' )

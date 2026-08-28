@@ -25,6 +25,7 @@ __status__ = 'prod'
 
 import os
 import sys
+import random
 import argparse
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -112,6 +113,8 @@ def update_tree_for_sample( biom, tree, sample_name, taxonomy_key, sample_id=Non
 def task_sampling( args ):
     if args.nb_sampled is None and args.sampled_ratio is None and not args.sampling_by_min:
         raise_exception( Exception('\n\n#ERROR : --sampling-by-min, --nb-sampled or --sampled-ratio must be provided.\n\n'))
+    if args.seed is not None:
+        random.seed( args.seed )
     sampling_by_sample( args.input_file, args.output_file, args.sampling_by_min, args.delete_samples, args.nb_sampled, args.sampled_ratio )
 
 
@@ -168,6 +171,8 @@ def sampling_by_sample( input_biom, output_biom, sampling_by_min, delete_samples
 #
 ####################################################################################################################
 def task_rarefaction( args ):
+    if args.seed is not None:
+        random.seed( args.seed )
     rarefaction_data = rarefaction( args.input_file, args.step_size, args.ranks, args.taxonomy_key)
     asv_rank = args.ranks[-1]+1
     rarefaction_data = rarefaction_asv(args.input_file, asv_rank, rarefaction_data, args.step_size)
@@ -512,6 +517,7 @@ if __name__ == "__main__":
     group_exclusion_sampling.add_argument( '-n', '--nb-sampled', type=int, help='Number of sampled sequences by sample.' )
     group_exclusion_sampling.add_argument( '--sampling-by-min', default=False, action='store_true', help='Sampling by the number of the smallest sample.' )
     group_exclusion_sampling.add_argument( '-r', '--sampled-ratio', type=float, help='Ratio of sampled sequences by sample.' )
+    parser_sampling.add_argument( '--seed', type=int, default=None, help='Seed for the random number generator, to make the sampling reproducible. [Default: no seed, sampling is random]' )
     parser_sampling.set_defaults(func=task_sampling)
 
     # Rarefaction parameters
@@ -521,6 +527,7 @@ if __name__ == "__main__":
     parser_rarefaction.add_argument( '-s', '--step-size', type=strict_positive_int, default=10000, help='Additional number of sampled sequences by round of sampling. [Default: %(default)s]' )
     parser_rarefaction.add_argument( '-r', '--ranks', nargs='+', required=True, type=int, default=None, help='The taxonomy depth used to evaluate diversity.' )
     parser_rarefaction.add_argument( '-k', '--taxonomy-key', type=str, default="taxonomy", help='The metadata title for the taxonomy in your BIOM file. Example : "rdp_taxonomy". [Default: %(default)s]' )
+    parser_rarefaction.add_argument( '--seed', type=int, default=None, help='Seed for the random number generator, to make the rarefaction reproducible. [Default: no seed, rarefaction is random]' )
     parser_rarefaction.set_defaults(func=task_rarefaction)
 
     # Hierarchical classification parameters

@@ -40,12 +40,13 @@ class Rarefaction(Cmd):
     """
     @summary: Writes by sample the rarefaction data.
     """
-    def __init__(self, in_biom, tmp_files_manager, taxonomy_tag, rarefaction_levels):
+    def __init__(self, in_biom, tmp_files_manager, taxonomy_tag, rarefaction_levels, seed=None):
         """
         @param in_biom: [str] The processed BIOM path.
         @param out_tsv: [str] The path of the output.
         @param taxonomy_tag: [str] The metadata title for the taxonomy in BIOM file.
         @param rarefaction_levels: [list] The taxonomy level(s) used to evaluate diversity.
+        @param seed: [int] Seed for the random number generator, to make the rarefaction reproducible.
         """
         # Step size management
         self.in_biom = in_biom
@@ -62,7 +63,7 @@ class Rarefaction(Cmd):
         Cmd.__init__( self,
                       'biomTools.py',
                       'Writes by sample the rarefaction data for rank(s) ' + ', '.join([str(lvl) for lvl in rarefaction_levels]) + '.',
-                      'rarefaction --input-file ' + in_biom + ' --output-file-pattern ' + out_path_pattern + ' --taxonomy-key "' + taxonomy_tag + '" --step-size ' + str(step_size) + ' --ranks ' + ' '.join([str(lvl) for lvl in rarefaction_levels]),
+                      'rarefaction --input-file ' + in_biom + ' --output-file-pattern ' + out_path_pattern + ' --taxonomy-key "' + taxonomy_tag + '" --step-size ' + str(step_size) + ' --ranks ' + ' '.join([str(lvl) for lvl in rarefaction_levels]) + (' --seed ' + str(seed) if seed is not None else ''),
                       '--version' )
         self.output_files = out_files
         
@@ -198,7 +199,7 @@ class Needleall(Cmd):
         Cmd.__init__( self,
                   "needleall",
                   "Perform global alignment",
-                  " -asequence " + input_ref + " -bsequence " + input_query + " -outfile " + output_sam + " -aformat3 sam -gapopen 10.0 -gapextend 0.5 -errfile " + log,
+                  " -asequence " + input_ref + " -bsequence " + input_query + " -outfile " + output_sam + " -aformat3 sam -gapopen 10.0 -gapextend 0.5 -errfile " + log + " 2> " + log,
                   "--version")
                   
     def get_version(self):
@@ -784,6 +785,7 @@ if __name__ == "__main__":
     parser.add_argument('--java-mem', type=int, default=2, help="Java memory allocation in Go. [Default: %(default)s]")
     parser.add_argument('--taxonomy-ranks', nargs='*', default=["Domain", "Phylum", "Class", "Order", "Family", "Genus", "Species"], help='The ordered ranks levels present in the reference databank. [Default: %(default)s]' )
     parser.add_argument('--rdp', default=False,  action='store_true',  help="Use RDP classifier to affiliate ASV [Default: %(default)s]")
+    parser.add_argument('--seed', type=int, default=20160125, help='Seed for the random number generator used by the rarefaction curves, to make them reproducible. [Default: %(default)s]')
     
     #parser.add_argument( '--rarefaction-ranks', nargs='*', default=["Phylum", "Class", "Order", "Family", "Genus", "Species"], help='The ranks that will be evaluated in rarefaction. [Default: %(default)s]' )
     group_exclusion_taxonomy = parser.add_mutually_exclusive_group()
@@ -936,7 +938,7 @@ if __name__ == "__main__":
         # Affiliation stats
         tax_depth = [args.taxonomy_ranks.index(rank) for rank in args.taxonomy_ranks]
         rarefaction_ranks = args.taxonomy_ranks
-        rarefaction_cmd = Rarefaction(args.output_biom, tmpFiles, "blast_taxonomy", tax_depth)
+        rarefaction_cmd = Rarefaction(args.output_biom, tmpFiles, "blast_taxonomy", tax_depth, args.seed)
         rarefaction_cmd.submit( args.log_file )
         rarefaction_files = rarefaction_cmd.output_files
         # Put ASVs rarefaction file at the end , after species 
