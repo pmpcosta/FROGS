@@ -236,6 +236,7 @@ if __name__ == "__main__":
             for record in fh_in_trimmed:
                 fh_final_out.write( record )
             fh_in_trimmed.close()
+        fh_final_out.close()
         fh_rvc_out.close()
     finally:
         if not args.debug:
