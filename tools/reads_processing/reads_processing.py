@@ -1365,7 +1365,12 @@ def samples_from_tar( archive, contiged, global_tmp_files, R1_files, R2_files, s
             raise_exception( Exception( "\n\n#ERROR : " + str(len(R2_files) - len(R1_files)) + " R1 file(s) are missing in arhive '" + archive + "'. R1 file : [" + ", ".join(R1_files) + "] ; R2 files : [" + ", ".join(R2_files) + "]\n\n" ))
     try:
         # Extract
-        FH_tar.extractall(tmp_folder)
+        # The 'filter' argument was added in Python 3.12 to silence a
+        # deprecation warning; older versions (e.g. 3.6) do not accept it.
+        if sys.version_info >= (3, 12):
+            FH_tar.extractall(tmp_folder, filter='data')
+        else:
+            FH_tar.extractall(tmp_folder)
         FH_tar.close()
         # Move files
         for idx in range(len(samples_names)):
