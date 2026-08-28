@@ -9,6 +9,7 @@ __status__ = 'prod'
 import os
 import sys
 import argparse
+from pathlib import Path
 import pandas as pd
 
 # Locate FROGS 'lib' (dev tree or deployed layout) then delegate every
@@ -37,7 +38,7 @@ class Rscript(Cmd):
     @see: http://rmarkdown.rstudio.com/
           https://joey711.github.io/phyloseq/
     """
-    def __init__(self, analysis, data, var, function_table, samplefile, out ):
+    def __init__(self, analysis, data, var, function_table, samplefile, out, stderr ):
         """
         @param analysis: [str] ASV or FUNCTION: Type of analysis to be done.
         @param data : [str] [ASV]: The path of one phyloseq-class object in Rdata file.
@@ -45,6 +46,7 @@ class Rscript(Cmd):
         @param function_table: [str] [FUNCTION]: Path to function prediction abundances table from FROGSFUNC function step.
         @param samplefile: [str]: [FUNCTION]: Path to metadata samplefile.
         @param out  : [str] Path to Rdata file storing DESeq2 prepreocessing step.
+        @param stderr: [str] Path to stderr file.
         """ 
         rcode = os.path.join(BIN_DIR, "deseq2_preprocess.R")
         if analysis == "ASV":
@@ -55,7 +57,7 @@ class Rscript(Cmd):
         Cmd.__init__( self,
                       'deseq2_preprocess.R',
                       'Construct DESeq2 object from a Phyloseq one.',
-                      ' --analysis ' + analysis + ' --var ' + var + ' --outRdata ' + out + opt,
+                      ' --analysis ' + analysis + ' --var ' + var + ' --outRdata ' + out + opt + ' 2> ' + stderr,
                       '--version')       
                        
     def get_version(self):
@@ -224,7 +226,7 @@ if __name__ == "__main__":
 
     # launch Rscript to generate dataframe of DESEq2 from a phyloseq object in RData file
     try:
-        R_stderr = tmpFiles.add("R.stderr")
+        R_stderr = tmpFiles.add(Path(__file__).stem + ".stderr")
         Rscript(args.analysis_type, data, args.var_exp, args.input_functions_abund, args.sample_metadata_tsv, out_Rdata, R_stderr).submit(args.log_file)
     finally :
         if not args.debug:
