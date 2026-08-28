@@ -36,12 +36,13 @@ class Rarefaction(Cmd):
     """
     @summary: Writes by sample the rarefaction data.
     """
-    def __init__(self, in_biom, tmp_files_manager, taxonomy_tag, rarefaction_levels):
+    def __init__(self, in_biom, tmp_files_manager, taxonomy_tag, rarefaction_levels, seed=None):
         """
         @param in_biom: [str] The processed BIOM path.
         @param out_tsv: [str] The path of the output.
         @param taxonomy_tag: [str] The metadata title for the taxonomy in BIOM file.
         @param rarefaction_levels: [list] The taxonomy level(s) used to evaluate diversity.
+        @param seed: [int] Seed for the random number generator, to make the rarefaction reproducible.
         """
         # Step size management
         self.in_biom = in_biom
@@ -58,7 +59,7 @@ class Rarefaction(Cmd):
         Cmd.__init__( self,
                       'biomTools.py',
                       'Writes by sample the rarefaction data for rank(s) ' + ', '.join([str(lvl) for lvl in rarefaction_levels]) + '.',
-                      'rarefaction --input-file ' + in_biom + ' --output-file-pattern ' + out_path_pattern + ' --taxonomy-key "' + taxonomy_tag + '" --step-size ' + str(step_size) + ' --ranks ' + ' '.join([str(lvl) for lvl in rarefaction_levels]),
+                      'rarefaction --input-file ' + in_biom + ' --output-file-pattern ' + out_path_pattern + ' --taxonomy-key "' + taxonomy_tag + '" --step-size ' + str(step_size) + ' --ranks ' + ' '.join([str(lvl) for lvl in rarefaction_levels]) + (' --seed ' + str(seed) if seed is not None else ''),
                       '--version' )
         self.output_files = out_files
         
@@ -344,7 +345,7 @@ def process( args ):
 
         # Rarefaction
         tax_depth = [args.taxonomic_ranks.index(rank) for rank in args.rarefaction_ranks]
-        rarefaction_cmd = Rarefaction(tmp_biom, tmp_files, used_taxonomy_tag, tax_depth)
+        rarefaction_cmd = Rarefaction(tmp_biom, tmp_files, used_taxonomy_tag, tax_depth, args.seed)
         rarefaction_cmd.submit( args.log_file )
         rarefaction_files = rarefaction_cmd.output_files
         # Put ASVs rarefaction file at the end , after species 
@@ -373,6 +374,7 @@ if __name__ == '__main__':
     parser.add_argument('--debug', default=False, action='store_true', help="Keep temporary files to debug program. [Default: %(default)s]" )
     
     parser.add_argument( '--taxonomic-ranks', nargs='*', default=["Domain", "Phylum", "Class", "Order", "Family", "Genus", "Species"], help='The ordered ranks levels used in the metadata taxonomy. [Default: %(default)s]' )
+    parser.add_argument('--seed', type=int, default=20160125, help='Seed for the random number generator used by the rarefaction curves, to make them reproducible. [Default: %(default)s]')
     parser.add_argument( '--rarefaction-ranks', nargs='*', default=["Genus"], help='The ranks that will be evaluated in rarefaction. [Default: %(default)s]' )
     group_exclusion_taxonomy = parser.add_mutually_exclusive_group()
     group_exclusion_taxonomy.add_argument( '--taxonomy-tag', type=str, help='The metadata tag used in BIOM file to store the taxonomy. Use this parameter if the taxonomic affiliation has been processed by a software that adds only one affiliation or if you don\'t have a metadata with the consensus taxonomy (see "--tax-consensus-tag").Not allowed with --tax-consensus-tag. ex: rdp_taxonomy' )
