@@ -4,7 +4,7 @@ author = 'Olivier Rué'
 copyright = 'Copyright (C) 2023 INRAE'
 license = 'GNU General Public License'
 email = 'frogs-support@inrae.fr'
-version = '1.0.0'
+version = '1.0.1'
 status = 'prod'
 
 ############## IMPORT
@@ -13,8 +13,8 @@ library(optparse)
 
 ############## OPTPARSE
 option_list = list(
-  make_option(c("--R1Files"), type="list", default=NULL, help="List of R1 files to be process"),
-  make_option(c("--R2Files"), type="list", default=NULL, help="List of R2 files to be process"),
+  make_option(c("--R1Files"), type="character", default=NULL, help="List of R1 files to be process"),
+  make_option(c("--R2Files"), type="character", default=NULL, help="List of R2 files to be process"),
   make_option(c("--pseudopooling"), action="store_true", default=FALSE, help="Perform pseudo-pooling to reduce inconvenients of independent sample processing"),
   make_option(c("--pooling"), action="store_true", default=FALSE, help="Perform pooling accross all samples to reduce inconvenients of independent sample processing"),
   make_option(c("--sequencer"), type="character", default="illumina", help=""),
