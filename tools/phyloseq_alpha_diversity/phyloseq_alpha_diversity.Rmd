@@ -169,6 +169,12 @@ source(file.path(params$libdir, "graphical_methods.R"))
 ## Alternative to source all extra function from a github repo
 ## source("https://raw.githubusercontent.com/mahendra-mariadassou/phyloseq-extended/master/load-extra-functions.R")
 
+## phyloseq (at least up to 1.54.0) still uses ggplot2::aes_string() internally (in plot_tree, plot_ordination, ...),
+## which is deprecated since ggplot2 3.0 and emits a lifecycle warning with ggplot2 >= 3.5.
+## This is an upstream phyloseq issue, not FROGS code, and the end user cannot act on it.
+## Silence only these deprecation warnings (genuine warnings remain visible).
+options(lifecycle_verbosity = "quiet")
+
 ## Setting variables
   ## The Phyloseq object (format rdata)
   # phyloseq <- ""
@@ -294,7 +300,9 @@ ggrare <- function(physeq, step = 10, label = NULL, color = NULL, plot = TRUE, p
         if (n[length(n)] != tot[i]) {
             n <- c(n, tot[i])
         }
-        y <- rarefy(x[i, ,drop = FALSE], n, se = se)
+        ## vegan::rarefy emits a "most observed count data have counts ... but smallest count is ... " warning typically on normalised
+        ## data, silenced to avoid noise in the report.
+        y <- suppressWarnings(rarefy(x[i, ,drop = FALSE], n, se = se))
         if (nrow(y) != 1) {
 	    rownames(y) <- c(".S", ".se")
             return(data.frame(t(y), Size = n, Sample = rownames(x)[i]))

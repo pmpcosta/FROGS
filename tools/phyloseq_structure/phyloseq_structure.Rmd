@@ -226,10 +226,27 @@ var  <- get_variable(data, params$varExp)
 <h1 id="plot1">
 ```{r ord1, fig.width=8, fig.height=6, warning=FALSE, message=FALSE}
 ## plot(p1)
+## Since ggplot2 >= 3.5, plot_ordination no longer
+## keeps the axis name in the labels, so axes show only "[XX%]" instead of
+## "Axis.N [XX%]". The axis name is still available in the plot mapping, so we
+## re-prepend it. The startsWith() guard keeps this a no-op on older ggplot2 (where
+## the name is already there), so the Rmd stays compatible with both stacks.
+restore_ordination_axis_names <- function(p) {
+  tryCatch({
+    ax_x <- rlang::as_label(p$mapping$x)
+    ax_y <- rlang::as_label(p$mapping$y)
+    lab_x <- if (is.null(p$labels$x)) "" else trimws(p$labels$x)
+    lab_y <- if (is.null(p$labels$y)) "" else trimws(p$labels$y)
+    if (nzchar(ax_x) && ax_x != "NULL" && !startsWith(lab_x, ax_x)) p <- p + xlab(trimws(paste(ax_x, lab_x)))
+    if (nzchar(ax_y) && ax_y != "NULL" && !startsWith(lab_y, ax_y)) p <- p + ylab(trimws(paste(ax_y, lab_y)))
+    p
+  }, error = function(e) p)
+}
 p1 <- plot_ordination(data, ord, color = params$varExp) + 
                       geom_text(aes(label = SampleID), alpha = 0) + ## add invisible labels
                       theme_bw() + ggtitle(paste(params$method,"")) +
                       theme(plot.title = element_text(hjust = 0.5)) 
+p1 <- restore_ordination_axis_names(p1)
 ggplotly(p1, tooltip = c("colour", "label"))
 ```
 </h1>
@@ -242,6 +259,7 @@ p2 <- plot_samples(data, ord, color = params$varExp) +
                       theme_bw() +
                       ggtitle(paste(params$method,"")) +
                       theme(plot.title = element_text(hjust = 0.5))
+p2 <- restore_ordination_axis_names(p2)
 
 # reorder samples as in p1
 p2$data[params$varExp] <- factor(p2$data[, params$varExp], levels = levels(p1$data[,params$varExp]))

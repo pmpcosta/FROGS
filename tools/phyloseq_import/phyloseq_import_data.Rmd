@@ -161,6 +161,12 @@ library(phyloseq)
 library(ggplot2)
 library(ape)
 
+## phyloseq (at least up to 1.54.0) still uses ggplot2::aes_string() internally (in plot_tree, plot_ordination, ...),
+## which is deprecated since ggplot2 3.0 and emits a lifecycle warning with ggplot2 >= 3.5.
+## This is an upstream phyloseq issue, not FROGS code, and the end user cannot act on it.
+## Silence only these deprecation warnings (genuine warnings remain visible).
+options(lifecycle_verbosity = "quiet")
+
 ## Settin variables
   ## The ASV abundance matrix with taxonomy annotation file (biom format)
   # biomfile <- ""
