@@ -2,8 +2,8 @@ channels:
   - conda-forge
   - bioconda
 dependencies:
-# bioconda
-  - frogs =5.1.0
-  - picrust2 =2.5.1
-  - ete3 =3.1.1
+  # FROGS / bioinformatics
+  - frogs =5.2.0
+  - picrust2 =2.5.3
+  - ete3 =3.1.3
   - dendropy =4.5.2
