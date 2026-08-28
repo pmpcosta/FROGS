@@ -207,10 +207,17 @@ A        <- read.table(file=params$distance, row.names=1)
 dist     <- as.dist(A)
 
 ## Multivariate ANOVA performed with adonis
-adonis <- paste('adonis(dist ~ ', params$varExp, ', data = metadata, perm = 9999)')
-adonis_res <- eval(parse(text = adonis))
-print(adonis_res$call)
-print(adonis_res$aov.tab)
+# since vegan 2.5-7 (R version 4.0.0), adonis is defunct in favor of adonis2
+# adonis2 is available since vegan 2.5-0 (R version 3.6.0)
+#
+# adonis <- paste('adonis(dist ~ ', params$varExp, ', data = metadata, perm = 9999)')
+# adonis_res <- eval(parse(text = adonis))
+# print(adonis_res$call)
+# print(adonis_res$aov.tab)
+
+adonis2 <- paste('adonis2(dist ~ ', params$varExp, ', data = metadata, perm = 9999)')
+adonis2_res <- eval(parse(text = adonis2))
+print(adonis2_res)
 ```
 
 ## Reproducibility token
