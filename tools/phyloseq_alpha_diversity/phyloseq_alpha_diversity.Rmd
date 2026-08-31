@@ -204,24 +204,6 @@ write.table(alpha.diversity, params$fileAlpha, sep="\t", quote = FALSE, col.name
 
 # {.tabset .tabset-fade .tabset-pills}
 
-```{=html}
-<div class="row">
-  <div style="float:right">
-  <select id="themechoice"
-          class="form-select form-select-sm"
-          style="width: auto;"
-          onchange="update_theme_Rmd(this.value)"
-          aria-label="Switch theme">
-    <option selected disabled value="">Switch theme</option>
-    <option disabled value="DefaultTheme">Default</option>
-    <option value="CoralTheme">Coral</option>
-    <option value="GoldTheme">Gold</option>
-    <option value="SteelTheme">Steel</option>
-  </select>
-  </div>
-</div>
-```
-
 ## Richness plot
 ```{r richness, fig.width=10, fig.height=8, warning=FALSE}
 p <- plot_richness(data, x = params$varExp, color = params$varExp, measures = measures) + ggtitle(paste("Alpha diversity distribution by", params$varExp))+ theme(plot.title = element_text(hjust = 0.5))

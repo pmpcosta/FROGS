@@ -56,6 +56,34 @@ if (length(sep) < 2) {
 
 js_code <- lines[(sep[1] + 1):(sep[2] - 1)]
 
+
+# Trouver le début de paletteColors10
+palette_start <- grep(
+  "paletteColors10 =",
+  lines,
+  fixed = TRUE
+)
+
+# Trouver la ligne DefaultTheme après ce début
+palette_line <- grep(
+  '"DefaultTheme"',
+  lines[palette_start:length(lines)],
+  fixed = TRUE,
+  value = TRUE
+)[1]
+
+# Extraire les couleurs
+frogs_palette <- unlist(
+  regmatches(
+    palette_line,
+    gregexpr("#[0-9A-Fa-f]{6}", palette_line)
+  )
+)
+
+# --------------------------------------------------
+# Injection du JS
+# --------------------------------------------------
+
 cat("<script>\n")
 cat(js_code, sep = "\n")
 cat("\n</script>")
@@ -209,30 +237,12 @@ facet <- paste('facet_wrap(~', params$varExp,', scales = "free_x", nrow = 1)')
 
 # {.tabset .tabset-fade .tabset-pills}
 
-```{=html}
-<div class="row">
-  <div style="float:right">
-  <select id="themechoice"
-          class="form-select form-select-sm"
-          style="width: auto;"
-          onchange="update_theme_Rmd(this.value)"
-          aria-label="Switch theme">
-    <option selected disabled value="">Switch theme</option>
-    <option disabled value="DefaultTheme">Default</option>
-    <option value="CoralTheme">Coral</option>
-    <option value="GoldTheme">Gold</option>
-    <option value="SteelTheme">Steel</option>
-  </select>
-  </div>
-</div>
-```
-
-
 ## Bar plot
 ```{r bar_plot, fig.width=15, fig.height=8}
 p <- plot_bar(data,fill= rank_names(data)[2]) + eval(parse(text = facet)) + 
         ggtitle(paste("Bar plot colored by", rank_names(data)[2])) + 
-        theme(plot.title = element_text(hjust = 0.5))
+        theme(plot.title = element_text(hjust = 0.5)) #+
+        #scale_fill_manual(values = frogs_palette)
 plot(p)
 ```
 

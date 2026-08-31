@@ -197,24 +197,6 @@ sampleOrder <- levels(reorder(sample_names(data), as.numeric(get_variable(data, 
 
 # {.tabset .tabset-fade .tabset-pills}
 
-```{=html}
-<div class="row">
-  <div style="float:right">
-  <select id="themechoice"
-          class="form-select form-select-sm"
-          style="width: auto;"
-          onchange="update_theme_Rmd(this.value)"
-          aria-label="Switch theme">
-    <option selected disabled value="">Switch theme</option>
-    <option disabled value="DefaultTheme">Default</option>
-    <option value="CoralTheme">Coral</option>
-    <option value="GoldTheme">Gold</option>
-    <option value="SteelTheme">Steel</option>
-  </select>
-  </div>
-</div>
-```
-
 ## Distance as heatmap plot(s)
 ```{r, fig.width=8, fig.height=6, warning=FALSE}
 
