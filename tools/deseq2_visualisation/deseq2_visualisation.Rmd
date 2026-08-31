@@ -74,6 +74,34 @@ if (length(sep) < 2) {
 
 js_code <- lines[(sep[1] + 1):(sep[2] - 1)]
 
+
+# Trouver le début de paletteColors10
+palette_start <- grep(
+  "paletteColors10 =",
+  lines,
+  fixed = TRUE
+)
+
+# Trouver la ligne DefaultTheme après ce début
+palette_line <- grep(
+  '"DefaultTheme"',
+  lines[palette_start:length(lines)],
+  fixed = TRUE,
+  value = TRUE
+)[1]
+
+# Extraire les couleurs
+frogs_palette <- unlist(
+  regmatches(
+    palette_line,
+    gregexpr("#[0-9A-Fa-f]{6}", palette_line)
+  )
+)
+
+# --------------------------------------------------
+# Injection du JS
+# --------------------------------------------------
+
 cat("<script>\n")
 cat(js_code, sep = "\n")
 cat("\n</script>")
@@ -184,24 +212,6 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
 
 # {.tabset .tabset-fade .tabset-pills}
 
-```{=html}
-<div class="row">
-  <div style="float:right">
-  <select id="themechoice"
-          class="form-select form-select-sm"
-          style="width: auto;"
-          onchange="update_theme_Rmd(this.value)"
-          aria-label="Switch theme">
-    <option selected disabled value="">Switch theme</option>
-    <option disabled value="DefaultTheme">Default</option>
-    <option value="CoralTheme">Coral</option>
-    <option value="GoldTheme">Gold</option>
-    <option value="SteelTheme">Steel</option>
-  </select>
-  </div>
-</div>
-```
-
 ## Differentially abundant `r params$analysis` table
 
 ```{r packages, echo=FALSE, code_folding="show"}
@@ -261,12 +271,24 @@ DT_foldchange <- da.abundances_table %>% datatable(filter = "top",              
                                                  )
                                              )) %>% 
   formatSignif(columns = c("baseMean", "log2FoldChange", "lfcSE", "stat", "padj", "pvalue"), digits = 6) %>% 
-  formatStyle(columns = "log2FoldChange", color = DT::styleInterval(0, c('#759493', '#C6792B')))
+  formatStyle(columns = "log2FoldChange", color = DT::styleInterval(0, c(frogs_palette[2], frogs_palette[1])))
 
 DT_foldchange
 ```
 
 ```{r prepare_ipath3, eval=run_ipath, echo=run_ipath}
+
+darken <- function(color, amount = 0.3) {
+  rgb <- grDevices::col2rgb(color)
+  rgb <- rgb * (1 - amount)
+  grDevices::rgb(rgb[1], rgb[2], rgb[3], maxColorValue = 255)
+}
+lighten <- function(color, amount = 0.3) {
+  rgb <- grDevices::col2rgb(color)
+  rgb <- rgb + (255 - rgb) * amount
+  grDevices::rgb(rgb[1], rgb[2], rgb[3], maxColorValue = 255)
+}
+
 
 func_sign_over <- da.abundances_table %>% 
   filter(log2FoldChange > 0 ) %>%
@@ -308,6 +330,40 @@ func_sign_under <- func_sign_under %>%
 #    if_else(log2FoldChange > -2, "#B26E3E", "#DE894E")))%>%
 #   mutate(Width = if_else(padj < 0.001, "W12",
 #    if_else(padj < 0.01, "W10", "W8")))
+
+func_sign_over <- func_sign_over %>% 
+  mutate(
+    Color = if_else(
+      log2FoldChange < 1,
+      frogs_palette[2],
+      if_else(
+        log2FoldChange < 2,
+        darken(frogs_palette[2], 0.2),
+        darken(frogs_palette[2], 0.4)
+      )
+    ),
+    Width = if_else(
+      padj < 0.001, "W11",
+      if_else(padj < 0.01, "W10", "W9")
+    )
+  )
+
+func_sign_under <- func_sign_under %>% 
+  mutate(
+    Color = if_else(
+      log2FoldChange > -1,
+      frogs_palette[1],
+      if_else(
+        log2FoldChange > -2,
+        darken(frogs_palette[1], 0.2),
+        darken(frogs_palette[1], 0.4)
+      )
+    ),
+    Width = if_else(
+      padj < 0.001, "W11",
+      if_else(padj < 0.01, "W10", "W9")
+    )
+  )
 
 func_sign_over <- func_sign_over %>% select(ID, Color, Width)
 func_sign_under <- func_sign_under %>% select(ID, Color, Width)
@@ -371,7 +427,7 @@ da_pie <- data.frame(
 Pie <- ggplot(da_pie, aes(x="", y=Number, fill=IDs)) + 
            geom_bar(stat = "identity") + 
            coord_polar("y", start=0) + 
-           scale_fill_manual(values=c('#8EADAC', '#DE9F73', '#C0C0C0')) + 
+           scale_fill_manual(values=frogs_palette[1:3]) + 
            geom_text(aes(label = Number), position = position_stack(vjust = 0.5), color = "white") +
            labs(x = NULL, y = NULL, fill = NULL, title = paste0("Pie chart to view ",feature," number of Differential Abundance test")) +
            theme_classic() + theme(
@@ -425,7 +481,13 @@ volcano_plot <- ggplot(da_volcano, aes(x = lfc, y = evidence)) +
         colour = "black",
         vjust = 0,
         hjust = 0) + # add pvalue threshold           
-    scale_color_manual(values = c("More abundant" = "#C6792B", "Less abundant" = "#759493", "Equal abundance" = "#C0C0C0")) # change colors
+    scale_color_manual(
+      values = c(
+        "More abundant" = frogs_palette[2],
+        "Less abundant" = frogs_palette[1],
+        "Equal abundance" = frogs_palette[11]
+      )
+    )
 
 # Plot figure
 volcano_plot + scale_y_continuous(trans = "log1p")
@@ -437,7 +499,7 @@ volcano_plot + scale_y_continuous(trans = "log1p")
 ## Could do with built-in DESeq2 function:
 DESeq2::plotMA(results, ylim = c(-10,10),
     ylab = "log2 fold change", alpha=params$padj_th,
-    cex  = 0.8, colNonSig="#C0C0C0", colSig="#A2A32F", colLine="#C0C0C0",
+    cex  = 0.8, colNonSig=frogs_palette[11], colSig=frogs_palette[1], colLine=frogs_palette[11],
     main = "Post Normalisation DESeq2: MA plot of log2FoldChange",
     legend = TRUE)
 ```
@@ -448,7 +510,7 @@ DESeq2::plotMA(results, ylim = c(-10,10),
 cat(paste0("There is not engough (0 or 1) differentially abundant ",feature," to produce heatmap plot."))
 ```
 
-```{r heatmap, fig.width=10, fig.height=8, eval = (nrow(da.abundances_table) > 1)}
+```{r heatmap, fig.width=10, fig.height=10, eval = (nrow(da.abundances_table) > 1)}
 
 da.abundances_table <- da.abundances_table %>% arrange(log2FoldChange)
 
@@ -464,6 +526,9 @@ empty_taxa <- taxa_names(data)[which(taxa_sums(data)==0)]
 taxa_to_keep <- taxa_names(data)[which(taxa_sums(data)>0)]
 hplot_input <- prune_taxa(taxa_to_keep, data)
 
+low_color <- scales::alpha(frogs_palette[1], 0.15)
+high_color <- frogs_palette[8]
+
 if ( length(result_names)==2 || params$mod1 != "None"){
 
     subtitle <- result_names[2]
@@ -475,7 +540,7 @@ if ( length(result_names)==2 || params$mod1 != "None"){
     ##Heatmap plot with 2 conditions
 	hplot <- plot_heatmap(hplot_input, 
 						  taxa.label = NULL,
-						  taxa.order = da.abundances_table$ID, low = "yellow", high = "red", na.value = "white") +
+						  taxa.order = da.abundances_table$ID, low = low_color, high = high_color, na.value = "white") +
                 scale_y_discrete(feature) +  
 				facet_grid(as.formula(paste("~", params$var)), scales = "free_x") + 
 				ggtitle(paste0("Heatmap plot of DA ",feature,", between 2 conditions"), subtitle = subtitle)
@@ -487,7 +552,7 @@ if ( length(result_names)==2 || params$mod1 != "None"){
     hplot <- plot_heatmap(hplot_input, 
     					  taxa.label = NULL,
     	                  taxa.order = da.abundances_table$ID, sample.order = my.sample.order, 
-    	                  low = "yellow", high = "red", na.value = "white") + 
+    	                  low = low_color, high = high_color, na.value = "white") + 
              scale_y_discrete(feature) +
              ggtitle(paste0("Heatmap plot of DA ",feature," with samples ordered according to ", params$var))
 }
