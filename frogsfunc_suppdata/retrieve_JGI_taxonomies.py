@@ -143,7 +143,7 @@ def parse_its_html(id, jgi_url, to_search, output_file):
     ###
     url = jgi_url.replace('###ID',id)
     soup = make_a_soup(url)
-    REGEX_VERSION = "v[0-9]{1,2}(\.[0-9]{1,2})?"
+    REGEX_VERSION = r"v[0-9]{1,2}(\.[0-9]{1,2})?"
     # Species name parser
     name = soup.find(class_="organismName").text.replace("Home • ","")
     if re.search(REGEX_VERSION, name):

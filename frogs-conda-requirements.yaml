@@ -4,7 +4,7 @@ channels:
 
 dependencies:
   # FROGS / bioinformatics
-  - frogs =5.2s.0
+  - frogs =5.2.0
   - flash =1.2.11
   - cutadapt =5.2
   - vsearch =2.31.0
