@@ -4,26 +4,6 @@ out_dir=res_5.1_dep_update/
 expected_dir=res_5.1.0
 run_programs=true	## if true lance les python sinon, fait uniquement les comparatifs de résultats
 
-# TO EXPLORE
-
-# Step phyloseq_import_data Fri Aug 28 12:32:52 PM CEST 2026
-# Step phyloseq_composition Fri Aug 28 12:33:10 PM CEST 2026
-# Step phyloseq_alpha_diversity Fri Aug 28 12:33:23 PM CEST 2026
-# Step phyloseq_beta_diversity Fri Aug 28 12:33:41 PM CEST 2026
-# Step phyloseq_structure Fri Aug 28 12:33:51 PM CEST 2026
-# Step phyloseq_clustering Fri Aug 28 12:34:03 PM CEST 2026
-# -e 	Difference in phyloseq_clustering : 21-phylo_clustering.nb.html		==> différence sur la taille des images
-# Step phyloseq_manova Fri Aug 28 12:34:12 PM CEST 2026
-# -e 	Difference in phyloseq_manova : different statistical test result   ==> adonis() n'existe plus, seul adonis2() est disponible. Les résultats changent sur les R2
-# Step deseq2_preprocess ASVFri Aug 28 12:34:20 PM CEST 2026
-# Step deseq2_preprocess FunctionFri Aug 28 12:34:43 PM CEST 2026
-# Step deseq2_visualisation ASVFri Aug 28 12:35:11 PM CEST 2026
-# -e 	Difference in deseq2_visualisation : 24-deseq2_visualisation_asv.nb.html  ==> format de la table est un peu modifié mais pas les valeurs de test. la heatmap est dans un ordre différent.
-# Step deseq2_visualisation FunctionFri Aug 28 12:35:27 PM CEST 2026
-# Completed with success
-
-
-
 ## Create output folder
 if [ ! -d "$out_dir" ]
 then

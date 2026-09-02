@@ -6,24 +6,6 @@ expected_dir=res_5.1.0
 run_programs=true     ## if true lance les python sinon, fait uniquement les comparatifs de résultats
 
 
-# TO EXPLORE
-
-Step frogsfunc_placeseqs Thu Aug 27 05:09:43 PM CEST 2026
-difference in frogsfunc_placeseqs :25-frogsfunc_placeseqs.biom
-difference in frogsfunc_placeseqs :25-frogsfunc_placeseqs_closests_ref_sequences.txt
-difference in frogsfunc_placeseqs :25-frogsfunc_placeseqs_marker.txt
-difference in frogsfunc_placeseqs :25-frogsfunc_placeseqs_summary.html
-Step frogsfunc_functions Thu Aug 27 05:10:29 PM CEST 2026
-Difference in frogsfunc_functions : 26-frogsfunc_functions_weighted_nsti.tsv 
-Step frogsfunc_pathways Thu Aug 27 05:17:39 PM CEST 2026
-Difference in frogsfunc_pathways strat mode : 27-strat-norm-frogsfunc_pathways_strat.tsv  
-Difference in frogsfunc_pathways strat mode : 27-strat-norm-frogsfunc_pathways_unstrat_per_seq.tsv 
-Completed with success
-
-
-
-
-
 ## Create output folder
 if [ ! -d "$out_dir" ]
 then
@@ -95,7 +77,7 @@ fi
 
 if diff_line $out_dir/25-frogsfunc_placeseqs_marker.tsv $expected_dir/25-frogsfunc_placeseqs_marker.tsv 0
 then
-	echo -e "\tDifference in frogsfunc_placeseqs :25-frogsfunc_placeseqs_marker.txt" >&2
+	echo -e "\tDifference in frogsfunc_placeseqs :25-frogsfunc_placeseqs_marker.tsv" >&2
 fi
 
 if diff_line $out_dir/25-frogsfunc_placeseqs_summary.html  $expected_dir/25-frogsfunc_placeseqs_summary.html 0
