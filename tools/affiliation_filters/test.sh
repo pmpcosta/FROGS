@@ -21,7 +21,7 @@ mkdir -p $OUT
 --min-rdp-bootstrap Species:0.8 \
 --min-blast-length 402 \
 --min-blast-identity 100 \
---min-blast-coverage 100 \
+--min-blast-query-coverage 100 \
 --max-blast-evalue 0 \
 --delete
 
@@ -39,7 +39,7 @@ mkdir -p $OUT
 --min-rdp-bootstrap Species:0.8 \
 --min-blast-length 402 \
 --min-blast-identity 100 \
---min-blast-coverage 100 \
+--min-blast-query-coverage 100 \
 --max-blast-evalue 0 \
 --mask
 
@@ -83,7 +83,7 @@ echo $OUT "deleting mode"
 --min-rdp-bootstrap Species:0.8 \
 --min-blast-length 402 \
 --min-blast-identity 100 \
---min-blast-coverage 100 \
+--min-blast-query-coverage 100 \
 --max-blast-evalue 0 \
 --ignore-blast-taxa "Methylovulum miyakonense" "subsp." "unknown species"
 
@@ -100,7 +100,7 @@ echo $OUT "masking mode"
 --min-rdp-bootstrap Species:0.8 \
 --min-blast-length 402 \
 --min-blast-identity 100 \
---min-blast-coverage 100 \
+--min-blast-query-coverage 100 \
 --max-blast-evalue 0 \
 --ignore-blast-taxa "Methylovulum miyakonense" "subsp." "unknown species"
 
@@ -117,5 +117,5 @@ echo $OUT "delete mode"
 --delete \
 --min-blast-length 40 \
 --min-blast-identity 70 \
---min-blast-coverage 20 \
+--min-blast-query-coverage 20 \
 --keep-blast-taxa "Saccharomycetales"

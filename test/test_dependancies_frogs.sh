@@ -278,7 +278,7 @@ affiliation_filters.py \
 	--log-file $out_dir/07-affiliation_filter_maskMode.log \
 	--min-blast-length 150 \
 	--min-blast-identity 100 \
-	--min-blast-coverage 100 \
+	--min-blast-query-coverage 100 \
 	--max-blast-evalue 1e-150 \
 	--ignore-blast-taxa "g__Sarcodon" "s__Trichoderma" \
 	--mask \
@@ -327,7 +327,7 @@ affiliation_filters.py \
 	--log-file $out_dir/07-affiliation_filter_delMode.log \
 	--min-blast-length 150 \
 	--min-blast-identity 100 \
-	--min-blast-coverage 100 \
+	--min-blast-query-coverage 100 \
 	--max-blast-evalue 1e-150 \
 	--ignore-blast-taxa "g__Sarcodon" "s__Trichoderma" \
 	--delete \
@@ -472,10 +472,6 @@ affiliation_report.py \
 	--input-biom $expected_dir/09-normalisation.biom \
 	--html $out_dir/11-affiliation_report.html \
 	--log-file $out_dir/11-affiliation_report.log \
-	--tax-consensus-tag "blast_taxonomy" \
-	--identity-tag "perc_identity" \
-	--coverage-tag "perc_query_coverage" \
-	--multiple-tag "blast_affiliations" \
 	--rarefaction-ranks Family Genus Species \
 	--taxonomic-ranks Domain Phylum Class Order Family Genus Species # this is the default value of this option
 

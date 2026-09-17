@@ -30,6 +30,7 @@ __version__ = FROGS_VERSION
 _env = set_frogs_env(__file__)
 THEME_DIR = _env['THEME_DIR']
 from frogsBiom import *
+from frogsSummaryUtils import get_taxonomy_report_data
 from frogsSequenceIO import *
 
 
@@ -38,88 +39,6 @@ from frogsSequenceIO import *
 # CLASS
 #
 ##################################################################################################################################################
-class Rarefaction(Cmd):
-    """
-    @summary: Writes by sample the rarefaction data.
-    """
-    def __init__(self, in_biom, tmp_files_manager, taxonomy_tag, rarefaction_levels, seed=None):
-        """
-        @param in_biom: [str] The processed BIOM path.
-        @param out_tsv: [str] The path of the output.
-        @param taxonomy_tag: [str] The metadata title for the taxonomy in BIOM file.
-        @param rarefaction_levels: [list] The taxonomy level(s) used to evaluate diversity.
-        @param seed: [int] Seed for the random number generator, to make the rarefaction reproducible.
-        """
-        # Step size management
-        self.in_biom = in_biom
-        step_size = self.get_step_size()
-        # Out files management
-        out_basename_pattern = "rarefaction_rank_##RANK##.tsv"
-        out_files = list()
-        out_files.append( tmp_files_manager.add(out_basename_pattern.replace('##RANK##', 'asv')) )
-
-        for rank in rarefaction_levels:
-            out_files.append( tmp_files_manager.add(out_basename_pattern.replace('##RANK##', str(rank))) )
-        out_path_pattern = os.path.join( tmp_files_manager.tmp_dir, tmp_files_manager.prefix + "_" + out_basename_pattern )
-        # Cmd
-        Cmd.__init__( self,
-                      'biomTools.py',
-                      'Writes by sample the rarefaction data for rank(s) ' + ', '.join([str(lvl) for lvl in rarefaction_levels]) + '.',
-                      'rarefaction --input-file ' + in_biom + ' --output-file-pattern ' + out_path_pattern + ' --taxonomy-key "' + taxonomy_tag + '" --step-size ' + str(step_size) + ' --ranks ' + ' '.join([str(lvl) for lvl in rarefaction_levels]) + (' --seed ' + str(seed) if seed is not None else ''),
-                      '--version' )
-        self.output_files = out_files
-        
-    def get_version(self):   
-        return Cmd.get_version(self, 'stdout').strip()        
-
-    def get_step_size(self, nb_step=35):
-        """
-        @summary: Returns the step size to obtain 'nb_step' steps or more in 3/4 of samples.
-        @param nb_step: [int] The number of expected steps.
-        @returns: [int] The step size.
-        """
-        counts = list()
-        # Get the number of sequences by sample
-        biom = BiomIO.from_json( self.in_biom )
-        for sample_name in biom.get_samples_names():
-            counts.append( biom.get_sample_count(sample_name) )
-        del biom
-        counts = sorted(counts)
-        nb_samples = len(counts)
-        # Finds the lower quartile number of sequences
-        lower_quartile_idx = int(nb_samples/4)
-        nb_seq = counts[lower_quartile_idx]
-        # If lower quartile sample is empty
-        if nb_seq == 0:
-            idx = 1
-            while (lower_quartile_idx + idx) < nb_samples and counts[lower_quartile_idx + idx] == 0:
-                idx += 1
-            if (lower_quartile_idx + idx) < nb_samples:
-                nb_seq = counts[lower_quartile_idx + idx]
-        step_size = int(nb_seq/nb_step)
-        return max(1, step_size)
-
-class TaxonomyTree(Cmd):
-    """
-    @summary: Produces a taxonomy tree with counts by sample in extended newick format.
-    """
-    def __init__(self, in_biom, taxonomy_tag, out_tree, out_ids):
-        """
-        @param in_biom: [str] The processed BIOM path.
-        @param taxonomy_tag: [str] The metadata title for the taxonomy in BIOM file.
-        @param out_tree: [str] Path to the enewick output.
-        @param out_ids: [str] Path to the IDs/samples output.
-        """
-        # Cmd
-        Cmd.__init__( self,
-                      'biomTools.py',
-                      'Produces a taxonomy tree with counts by sample.',
-                      'treeCount --input-file ' + in_biom + ' --taxonomy-key "' + taxonomy_tag + '" --output-enewick ' + out_tree + ' --output-samples ' + out_ids,
-                      '--version' )
-                      
-    def get_version(self):   
-        return Cmd.get_version(self, 'stdout').strip()      
-        
 class BootstrapParameter(argparse.Action):
     """
     @summary : Argparse parameter for min-rdp-bootstrap parameter.
@@ -471,12 +390,12 @@ def filter_biom(in_biom_file, impacted_file, output_file, params):
                     out_blast_affiliations.pop('filter_on_identity')         
 
             # add blast min query coverage criteria
-            if params.min_blast_coverage:
-                label = "Blast coverage < " + str(params.min_blast_coverage)
-                out_blast_affiliations['filter_on_coverage'] = impacted_blast_affi_on_blastMetrics(observation, "perc_query_coverage", ">=", params.min_blast_coverage)
+            if params.min_blast_query_coverage:
+                label = "Blast coverage < " + str(params.min_blast_query_coverage)
+                out_blast_affiliations['filter_on_coverage'] = impacted_blast_affi_on_blastMetrics(observation, "perc_query_coverage", ">=", params.min_blast_query_coverage)
                 uniq_tax = get_uniq_tax(out_blast_affiliations['filter_on_coverage'])
                 if len(uniq_tax) != len(tax_in):
-                    observation['metadata']['comment'].append("blast_coverage_lt_" + str(params.min_blast_coverage))
+                    observation['metadata']['comment'].append("blast_coverage_lt_" + str(params.min_blast_query_coverage))
                     if not label in impacted_dict:
                         impacted_dict[label] = list()
                     impacted_dict[label].append(observation['id'])
@@ -534,7 +453,7 @@ def filter_biom(in_biom_file, impacted_file, output_file, params):
                 elif len(out_blast_affiliations) == len(observation['metadata']['blast_affiliations']):
                     out_blast_affiliations.pop('filter_on_taxonIgnored')
 
-        elif params.min_blast_length or params.max_blast_evalue or params.min_blast_identity or params.min_blast_coverage or params.min_blast_subject_coverage or params.max_blast_subject_coverage or params.ignore_blast_taxa or params.keep_blast_taxa and not observation['metadata']['blast_affiliations']:
+        elif params.min_blast_length or params.max_blast_evalue or params.min_blast_identity or params.min_blast_query_coverage or params.min_blast_subject_coverage or params.max_blast_subject_coverage or params.ignore_blast_taxa or params.keep_blast_taxa and not observation['metadata']['blast_affiliations']:
             label = "Blast missing affiliations"
             if not label in impacted_dict:
                 impacted_dict[label] = list()
@@ -611,46 +530,15 @@ def filter_biom(in_biom_file, impacted_file, output_file, params):
 
     return impacted_dict
 
-def write_summary( summary_file, input_biom, output_biom, discards, tree_count_file, tree_ids_file, rarefaction_files, rarefaction_ranks, params ):
+def write_summary( summary_file, input_biom, output_biom, discards, taxonomy_data, params ):
     """
     @summary: Writes the process summary.
     @param summary_file: [str] The path to the output HTML file.
     @param input_biom: [str] The path to the BIOM before program execution.
     @param output_biom: [str] The path to the BIOM after program execution.
     @param discards: [dict] By filter the list of the deleted/masked observations.
+    @param taxonomy_data: [dict] Taxonomy tree/rarefaction/RDP bootstrap/Blast alignment data, see get_taxonomy_report_data().
     """
-    
-    # Get rarefaction data
-    rarefaction_step_size = None
-    rarefaction = None
-    biom = BiomIO.from_json( input_biom )
-    rarefaction_ranks.append('ASVs')
-    for rank_idx, current_file in enumerate(rarefaction_files):
-        rank = rarefaction_ranks[rank_idx]
-        FH_rarefaction = open( current_file )
-        for line in FH_rarefaction:
-            fields = list(map(str.strip, line.split("\t")))
-            if line.startswith('#'):
-                samples = fields[1:]
-                if rarefaction is None:
-                    rarefaction = dict()
-                    for sample in samples:
-                        rarefaction[sample] = dict()
-                        rarefaction[sample]['nb_asv'] = len([ i for i in biom.get_sample_obs(sample) if i >0 ])
-                        rarefaction[sample]['nb_seq'] = biom.get_sample_count( sample )
-                for sample in samples:
-                    rarefaction[sample][rank] = list()
-            else:
-                if rarefaction_step_size is None:
-                    rarefaction_step_size = int(fields[0])
-                if rank not in rarefaction[sample]:
-                    rarefaction[sample][rank] = list()
-                for idx, sample in enumerate(samples):
-                    if fields[idx+1] != "":
-                        rarefaction[sample][rank].append( int(fields[idx+1]) )
-        FH_rarefaction.close()
-    del biom
-    
     in_biom = BiomIO.from_json( input_biom )
 
     mode='Removed'
@@ -767,8 +655,6 @@ def write_summary( summary_file, input_biom, output_biom, discards, tree_count_f
 
     # Remove taxon from taxon_lost if present in output biom
     out_biom = BiomIO.from_json( output_biom )
-    is_blast_tax = out_biom.has_observation_metadata('blast_taxonomy')
-    is_rdp_tax = out_biom.has_observation_metadata('rdp_taxonomy')
     for observation_name in out_biom.get_observations_names():
         # track lost rdp taxon
         if 'RDP' in taxon_lost and out_biom.get_observation_metadata(observation_name)['rdp_taxonomy'] is not None:
@@ -807,25 +693,14 @@ def write_summary( summary_file, input_biom, output_biom, discards, tree_count_f
     taxon_lost['Blast'].pop('all')
     taxon_lost['Blast'].pop('multihit')
     
-    # Get taxonomy distribution
-    FH_tree_count = open( tree_count_file )
-    newick_tree = FH_tree_count.readline()
-    FH_tree_count.close()
-    ordered_samples_names = list()
-    FH_tree_ids = open( tree_ids_file )
-    for line in FH_tree_ids:
-        id, sample_name = line.strip().split( "\t", 1 )
-        ordered_samples_names.append( sample_name )
-    FH_tree_ids.close()
-
-    # Get bootstrap metrics
-    bootstrap_results = None
-    if is_rdp_tax :
-        bootstrap_results = get_bootstrap_distrib( output_biom, "rdp_bootstrap", None, params.taxonomic_ranks )
-    # Get alignment metrics
-    aln_results = None
-    if is_blast_tax :
-        aln_results = get_alignment_distrib( output_biom, "perc_identity", "perc_query_coverage", "blast_affiliations" )
+    # Get taxonomy distribution / rarefaction / RDP bootstrap / Blast alignment metrics
+    newick_tree = taxonomy_data["tree_distribution"]
+    ordered_samples_names = taxonomy_data["samples_names"]
+    rarefaction = taxonomy_data["rarefaction"]
+    rarefaction_step_size = taxonomy_data["rarefaction_step_size"]
+    rarefaction_ranks = taxonomy_data["rarefaction_ranks"]
+    bootstrap_results = taxonomy_data["bootstrap_results"]
+    aln_results = taxonomy_data["aln_results"]
 
     # Write summary results
     FH_summary_tpl = open( os.path.join(CURRENT_DIR, "affiliation_filters_tpl.html") )
@@ -897,7 +772,6 @@ def process( args ):
     tmpFiles = TmpFiles( os.path.split(args.output_biom)[0] )
 
     impacted_biom = tmpFiles.add('impacted.biom')
-    impacted_multihit = tmpFiles.add('impacted.multihit.tsv')
     impacted_biom2tsv_log= tmpFiles.add('impacted.biom2tsv.log')
 
     try:
@@ -922,22 +796,12 @@ def process( args ):
         if args.delete:
             update_fasta_log = tmpFiles.add( "update_fasta_log.txt" )
             UpdateFasta( args.output_biom, args.input_fasta, args.output_fasta, update_fasta_log ).submit( args.log_file )
-        
-        # Affiliation stats
-        tax_depth = [args.taxonomic_ranks.index(rank) for rank in args.taxonomic_ranks]
-        rarefaction_ranks = args.taxonomic_ranks
-        rarefaction_cmd = Rarefaction(args.output_biom, tmpFiles, "blast_taxonomy", tax_depth, args.seed)
-        rarefaction_cmd.submit( args.log_file )
-        rarefaction_files = rarefaction_cmd.output_files
-        # Put ASVs rarefaction file at the end , after species 
-        rarefaction_files.append(rarefaction_files.pop(0))
-        # Taxonomy tree
-        tree_count_file = tmpFiles.add( "taxCount.enewick" )
-        tree_ids_file = tmpFiles.add( "taxCount_ids.tsv" )
-        TaxonomyTree(args.output_biom, "blast_taxonomy", tree_count_file, tree_ids_file).submit( args.log_file )
-        
+
+        # Affiliation stats (taxonomy tree, rarefaction, RDP bootstrap, Blast alignment metrics)
+        taxonomy_data = get_taxonomy_report_data( args.output_biom, args.taxonomic_ranks, tmpFiles, args.log_file, args.seed )
+
         # write summary
-        write_summary( args.html, args.input_biom, args.output_biom, impacted_dict, tree_count_file, tree_ids_file, rarefaction_files, rarefaction_ranks, args )
+        write_summary( args.html, args.input_biom, args.output_biom, impacted_dict, taxonomy_data, args )
 
     finally:
         if not args.debug : 
@@ -969,7 +833,7 @@ if __name__ == '__main__':
     group_filter_blast_taxa.add_argument('--keep-blast-taxa', type=str, nargs='*', help="Taxon list to keep in Blast affiliations. All others affiliations will be masks/delete.")
     group_filter.add_argument('--min-rdp-bootstrap', type=str, action=BootstrapParameter, metavar=("TAXONOMIC_LEVEL:MIN_BOOTSTRAP"), help="The TAXONOMIC_LEVEL must be one of the --taxonomic-ranks. The minimal RDP bootstrap must be between 0 and 1." )
     group_filter.add_argument('--min-blast-identity', type=ratioParameter, help="The number corresponding to the blast percentage identity (between 0 and 100)." )
-    group_filter.add_argument('--min-blast-coverage', type=ratioParameter, help="The number corresponding to the query blast percentage coverage (between 0 and 100)." )
+    group_filter.add_argument('--min-blast-query-coverage', type=ratioParameter, help="The number corresponding to the query blast percentage coverage (between 0 and 100)." )
     group_filter.add_argument('--min-blast-subject-coverage', type=ratioParameter, help="The number min corresponding to the subject blast percentage coverage (between 0 and 100)." )
     group_filter.add_argument('--max-blast-subject-coverage', type=ratioParameter, help="The number max corresponding to the subject blast percentage coverage (between 0 and 100)." )
     group_filter.add_argument('--max-blast-evalue', type=partial(ratioParameter, min=0.0, max=1.0), help="The number corresponding to the blast e value (between 0 and 1).")
@@ -1008,7 +872,7 @@ if __name__ == '__main__':
     if not args.delete and not args.mask:
         raise_exception( argparse.ArgumentTypeError("\n\n#ERROR : You must precise if you want to mask affiliations of delete ASV with --mask or --delete options.\n\n"))
 
-    if args.min_rdp_bootstrap is None and args.min_blast_length is None and args.max_blast_evalue is None and args.min_blast_identity is None and args.min_blast_coverage is None and args.min_blast_subject_coverage is None and args.max_blast_subject_coverage is None:
+    if args.min_rdp_bootstrap is None and args.min_blast_length is None and args.max_blast_evalue is None and args.min_blast_identity is None and args.min_blast_query_coverage is None and args.min_blast_subject_coverage is None and args.max_blast_subject_coverage is None:
         if args.ignore_blast_taxa is None and args.keep_blast_taxa is None:
             raise_exception(Exception("\n\n#ERROR : You need to specify at least on filtering criteria\n\n"))
         elif args.ignore_blast_taxa is not None and len(args.ignore_blast_taxa) == 0:
@@ -1038,7 +902,7 @@ if __name__ == '__main__':
             raise_exception( argparse.ArgumentTypeError( "\n\n#ERROR : The BIOM input does not contain the metadata 'blast_affiliations'. You cannot use the parameter '--max-blast-evalue' on this file.\n\n" ))
         if args.min_blast_identity is not None:
             raise_exception( argparse.ArgumentTypeError( "\n\n#ERROR : The BIOM input does not contain the metadata 'blast_affiliations'. You cannot use the parameter '--min-blast-identity' on this file.\n\n" ))
-        if args.min_blast_coverage is not None:
+        if args.min_blast_query_coverage is not None:
             raise_exception( argparse.ArgumentTypeError( "\n\n#ERROR : The BIOM input does not contain the metadata 'blast_affiliations'. You cannot use the parameter '--min-blast-coverage' on this file.\n\n" ))
         if args.min_blast_subject_coverage is not None:
             raise_exception( argparse.ArgumentTypeError( "\n\n#ERROR : The BIOM input does not contain the metadata 'blast_affiliations'. You cannot use the parameter '--min-blast-subject-coverage' on this file.\n\n" ))
