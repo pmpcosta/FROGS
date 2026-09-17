@@ -30,44 +30,16 @@ import time
 import subprocess
 from contextlib import contextmanager
 from subprocess import Popen, PIPE
+from frogsBiom import BiomIO
 
 # Single source of truth for the FROGS release version. Every tool sets its own
 # __version__ from this constant (via `from frogsUtils import *`), so a release
 # bump only needs to be changed here.
 FROGS_VERSION = "5.2.0"
 
-
-def get_tax_consensus( taxonomies ):
-    """
-    @summary: Returns a consensus taxonomy from list of taxonomies.
-    @param taxonomies: [list] The taxonomies to process. Each taxonomy is a list of rank taxon.
-    @return: [list] The consensus taxonomy. The ambiguous ranks are replaced by
-             "Multi-affiliation". An empty input returns an empty list.
-    @note:
-        taxonomies = [ ["Bacteria", "Proteobacteria", "Gamma Proteobacteria", "Enterobacteriales"],
-                       ["Bacteria", "Proteobacteria", "Beta Proteobacteria", "Methylophilales"] ]
-        return = ["Bacteria", "Proteobacteria", "Multi-affiliation", "Multi-affiliation"]
-    """
-    consensus = list()
-    # init with first taxonomy
-    if len(taxonomies) != 0:
-        consensus = copy.copy(taxonomies[0])
-
-    # compare with other taxonomies
-    for curr_taxonomy in taxonomies[1:]:
-        for rank, taxon in enumerate(curr_taxonomy):
-            if consensus[rank] != "Multi-affiliation" and consensus[rank] != taxon:
-                consensus[rank] = "Multi-affiliation"
-
-    # Clean case with same taxon name in different branches:
-    #      with taxonomies = [["A", "B", "C"], ["A", "L", "C"]]
-    #      consensus is ["A", "Multi-affiliation", "C"] but must be ["A", "Multi-affiliation", "Multi-affiliation"]
-    ancestor = ""
-    for rank in range(len(consensus)):
-        if ancestor == "Multi-affiliation":
-            consensus[rank] = "Multi-affiliation"
-        ancestor = consensus[rank]
-    return consensus
+#########################################################################################################
+#           set_up environment functions
+#########################################################################################################
 
 def find_frogs_dir(start_dir):
     """
@@ -86,7 +58,6 @@ def find_frogs_dir(start_dir):
         if parent == probe:  # filesystem root reached, nothing found
             return os.path.dirname(os.path.abspath(start_dir))  # historical fallback
         probe = parent
-
 
 def set_frogs_env(script_path):
     """
@@ -126,6 +97,9 @@ def set_frogs_env(script_path):
     return {'CURRENT_DIR': current_dir, 'FROGS_DIR': frogs_dir, 'BIN_DIR': bin_dir, 'FUNC_SUPPDATA': func_suppdata,
             'LIB_DIR': lib_dir, 'LIBR_DIR': libr_dir, 'APP_DIR': app_dir, 'THEME_DIR': theme_dir}
 
+#########################################################################################################
+#           Exception/error handling functions, command wrapper and logger, temporary files manager
+#########################################################################################################
 
 @contextmanager
 def disable_exception_traceback():
@@ -156,7 +130,6 @@ def which(exec_name):
         raise_exception( Exception( "\n\n#ERROR : The software '" + exec_name + "' cannot be retrieved in path.\n\n" ))
     return exec_path
 
-
 def prevent_shell_injections(argparse_namespace, excluded_args=None):
     """
     @summary: Raises an exception if one parameter contains a backquote or a semi-colon.
@@ -175,7 +148,6 @@ def prevent_shell_injections(argparse_namespace, excluded_args=None):
             elif param_val is not None and issubclass(param_val.__class__, str):
                 if ';' in param_val.encode('utf8').decode('utf8') or '`' in param_val.encode('utf8').decode('utf8') or '|' in param_val.encode('utf8').decode('utf8'):
                     raise_exception( Exception( "\n\n#ERROR : ';' and '`' are unauthorized characters.\n\n" ))
-
 
 class Cmd:
     """
@@ -259,7 +231,6 @@ class Cmd:
             # Post-process results
             self.parser(log_file)
 
-
 class Logger:
     """
     @summary: Log file handler.
@@ -310,7 +281,6 @@ class Logger:
             FH_log.close()
         else:
             sys.stdout.write( msg )
-
 
 class TmpFiles:
     """
@@ -413,3 +383,142 @@ class TmpFiles:
         all_tmp_dirs=[tmp_dir for tmp_dir in self.dirs]
         for tmp_dir in all_tmp_dirs:
             self.delete_dir(tmp_dir)
+
+#########################################################################################################
+#           write_summary common functions
+#########################################################################################################
+
+def get_bootstrap_distrib( input_biom, bootstrap_tag, multiple_tag, taxonomic_ranks ):
+    """
+    @summary: Returns by taxonomic rank the count (seq and clstr) for the different bootstrap categories.
+    @param input_biom: The path to the processed BIOM.
+    @param bootstrap_tag: The metadata tag used in BIOM file to store the taxonomy bootstraps.
+    @param multiple_tag: The metadata tag used in BIOM file to store the list of possible taxonomies.
+    @param taxonomic_ranks: [list] The ordered ranks names used in the taxonomy (e.g. ["Kingdom", "Phylum", ...]).
+    @returns: [dict] By taxonomic rank the count for the different bootstrap categories.
+              Example:
+                {
+                    "Phylum": {
+                        "80": { "clstr": 1, "seq":100 },
+                        "90": {    "clstr": 2,    "seq":400 },
+                        "100": { "clstr": 50, "seq":20000 },
+                    },
+                    "Genus":{
+                        "80":{ "clstr": 1, "seq":100 },
+                        "90":{ "clstr": 2, "seq":400 },
+                        "100":{ "clstr": 50, "seq":20000 },
+                    }
+                }
+    """
+    bootstrap_results = dict()
+
+    biom = BiomIO.from_json( input_biom )
+    for observation in biom.get_observations():
+        observation_metadata = observation['metadata']
+        bootstrap = None
+        if multiple_tag is not None:
+            if multiple_tag in observation_metadata and observation_metadata[multiple_tag] is not None and len(observation_metadata[multiple_tag]) > 0:
+                bootstrap = observation_metadata[multiple_tag][0][bootstrap_tag]
+        else:
+            if bootstrap_tag in observation_metadata:
+                bootstrap = observation_metadata[bootstrap_tag]
+        if bootstrap is not None:
+            for taxonomy_depth, rank_bootstrap in enumerate( bootstrap ):
+                rank_bootstrap = rank_bootstrap * 100
+                rank = taxonomic_ranks[taxonomy_depth]
+                if rank not in bootstrap_results:
+                    bootstrap_results[rank] = dict()
+                if rank_bootstrap not in bootstrap_results[rank]:
+                    bootstrap_results[rank][rank_bootstrap] = {
+                        "clstr": 0,
+                        "seq": 0
+                    }
+                bootstrap_results[rank][rank_bootstrap]["clstr"] += 1
+                bootstrap_results[rank][rank_bootstrap]["seq"] += biom.get_observation_count( observation['id'] )
+    del biom
+    return bootstrap_results
+
+def get_alignment_distrib( input_biom, identity_tag, coverage_tag, multiple_tag ):
+    """
+    @summary: Returns by taxonomic rank the count (seq and clstr) for the different identity/coverage.
+    @param input_biom: The path to the processed BIOM.
+    @param identity_tag: The metadata tag used in BIOM file to store the alignment identity.
+    @param coverage_tag: The metadata tag used in BIOM file to store the alignment query coverage.
+    @param multiple_tag: The metadata tag used in BIOM file to store the list of possible taxonomies.
+    @returns: [list] By taxonomic rank the count for the different identity/coverage.
+              Example:
+                [
+                    [100, 100, { "clstr": 53, "seq": 20500 }],
+                    [99, 100, { "clstr": 35, "seq": 18000 }],
+                    [90, 95, { "clstr": 1, "seq": 10 }],
+                ]
+    """
+    biom = BiomIO.from_json( input_biom )
+    aln_results = list()
+    aln_results_hash = dict()
+    for observation in biom.get_observations():
+        observation_metadata = observation['metadata']
+        identity = 0
+        coverage = 0
+        if multiple_tag is not None:
+            if multiple_tag in observation_metadata and observation_metadata[multiple_tag] is not None and len(observation_metadata[multiple_tag]) > 0:
+                identity = observation_metadata[multiple_tag][0][identity_tag]
+                coverage = observation_metadata[multiple_tag][0][coverage_tag]
+        else:
+            if identity_tag in observation_metadata and coverage_tag in observation_metadata:
+                identity = observation_metadata[identity_tag]
+                coverage = observation_metadata[coverage_tag]
+        if identity not in aln_results_hash:
+            aln_results_hash[identity] = dict()
+        if coverage not in aln_results_hash[identity]:
+            aln_results_hash[identity][coverage] = {
+                "clstr": 0,
+                "seq": 0
+            }
+        aln_results_hash[identity][coverage]["clstr"] += 1
+        aln_results_hash[identity][coverage]["seq"] += biom.get_observation_count( observation['id'] )
+    for ident in list(aln_results_hash.keys()):
+        for cover in list(aln_results_hash[ident].keys()):
+            aln_results.append([
+                ident,
+                cover,
+                aln_results_hash[ident][cover]
+            ])
+    del biom
+    return aln_results
+
+#########################################################################################################
+#           other common functions
+#########################################################################################################
+
+def get_tax_consensus( taxonomies ):
+    """
+    @summary: Returns a consensus taxonomy from list of taxonomies.
+    @param taxonomies: [list] The taxonomies to process. Each taxonomy is a list of rank taxon.
+    @return: [list] The consensus taxonomy. The ambiguous ranks are replaced by
+             "Multi-affiliation". An empty input returns an empty list.
+    @note:
+        taxonomies = [ ["Bacteria", "Proteobacteria", "Gamma Proteobacteria", "Enterobacteriales"],
+                       ["Bacteria", "Proteobacteria", "Beta Proteobacteria", "Methylophilales"] ]
+        return = ["Bacteria", "Proteobacteria", "Multi-affiliation", "Multi-affiliation"]
+    """
+    consensus = list()
+    # init with first taxonomy
+    if len(taxonomies) != 0:
+        consensus = copy.copy(taxonomies[0])
+
+    # compare with other taxonomies
+    for curr_taxonomy in taxonomies[1:]:
+        for rank, taxon in enumerate(curr_taxonomy):
+            if consensus[rank] != "Multi-affiliation" and consensus[rank] != taxon:
+                consensus[rank] = "Multi-affiliation"
+
+    # Clean case with same taxon name in different branches:
+    #      with taxonomies = [["A", "B", "C"], ["A", "L", "C"]]
+    #      consensus is ["A", "Multi-affiliation", "C"] but must be ["A", "Multi-affiliation", "Multi-affiliation"]
+    ancestor = ""
+    for rank in range(len(consensus)):
+        if ancestor == "Multi-affiliation":
+            consensus[rank] = "Multi-affiliation"
+        ancestor = consensus[rank]
+    return consensus

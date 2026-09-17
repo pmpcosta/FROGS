@@ -407,105 +407,6 @@ def split_fasta(fasta_file, tmp_files_manager, nb, out_list, log_file):
         FH_log.write( "\tWrote " + str(out_file['nb_seq']) + " records to " + out_file['file_path'] + "\n" )
     FH_log.close()
 
-def get_bootstrap_distrib( input_biom, bootstrap_tag, multiple_tag ):
-    """
-    @summary: Returns by taxonomic rank the count (seq and clstr) for the different bootstrap categories.
-    @param input_biom: The path to the processed BIOM.
-    @param bootstrap_tag: The metadata tag used in BIOM file to store the taxonomy bootstraps.
-    @param multiple_tag: The metadata tag used in BIOM file to store the list of possible taxonomies.
-    @returns: [dict] By taxonomic rank the count for the different bootstrap categories.
-              Example:
-                {
-                    "Phylum": {
-                        "80": { "clstr": 1, "seq":100 },
-                        "90": {    "clstr": 2,    "seq":400 },
-                        "100": { "clstr": 50, "seq":20000 },
-                    },
-                    "Genus":{
-                        "80":{ "clstr": 1, "seq":100 },
-                        "90":{ "clstr": 2, "seq":400 },
-                        "100":{ "clstr": 50, "seq":20000 },
-                    }
-                }
-    """
-    bootstrap_results = dict()
-
-    biom = BiomIO.from_json( input_biom )
-    for observation in biom.get_observations():
-        observation_metadata = observation['metadata']
-        bootstrap = None
-        if multiple_tag is not None:
-            if multiple_tag in observation_metadata and observation_metadata[multiple_tag] is not None and len(observation_metadata[multiple_tag]) > 0:
-                bootstrap = observation_metadata[multiple_tag][0][bootstrap_tag]
-        else:
-            if bootstrap_tag in observation_metadata:
-                bootstrap = observation_metadata[bootstrap_tag]
-        if bootstrap is not None:
-            for taxonomy_depth, rank_bootstrap in enumerate( bootstrap ):
-                rank_bootstrap = rank_bootstrap * 100
-                rank = args.taxonomy_ranks[taxonomy_depth]
-                if rank not in bootstrap_results:
-                    bootstrap_results[rank] = dict()
-                if rank_bootstrap not in bootstrap_results[rank]:
-                    bootstrap_results[rank][rank_bootstrap] = {
-                        "clstr": 0,
-                        "seq": 0
-                    }
-                bootstrap_results[rank][rank_bootstrap]["clstr"] += 1
-                bootstrap_results[rank][rank_bootstrap]["seq"] += biom.get_observation_count( observation['id'] )
-    del biom
-    return bootstrap_results
-
-def get_alignment_distrib( input_biom, identity_tag, coverage_tag, multiple_tag ):
-    """
-    @summary: Returns by taxonomic rank the count (seq and clstr) for the different identity/coverage.
-    @param input_biom: The path to the processed BIOM.
-    @param identity_tag: The metadata tag used in BIOM file to store the alignment identity.
-    @param coverage_tag: The metadata tag used in BIOM file to store the alignment query coverage.
-    @param multiple_tag: The metadata tag used in BIOM file to store the list of possible taxonomies.
-    @returns: [list] By taxonomic rank the count for the different identity/coverage.
-              Example:
-                [
-                    [100, 100, { "clstr": 53, "seq": 20500 }],
-                    [99, 100, { "clstr": 35, "seq": 18000 }],
-                    [90, 95, { "clstr": 1, "seq": 10 }],
-                ]
-    """
-    biom = BiomIO.from_json( input_biom )
-    aln_results = list()
-    aln_results_hash = dict()
-    for observation in biom.get_observations():
-        observation_metadata = observation['metadata']
-        identity = 0
-        coverage = 0
-        if multiple_tag is not None:
-            if multiple_tag in observation_metadata and observation_metadata[multiple_tag] is not None and len(observation_metadata[multiple_tag]) > 0:
-                identity = observation_metadata[multiple_tag][0][identity_tag]
-                coverage = observation_metadata[multiple_tag][0][coverage_tag]
-        else:
-            if identity_tag in observation_metadata and coverage_tag in observation_metadata:
-                identity = observation_metadata[identity_tag]
-                coverage = observation_metadata[coverage_tag]
-        if identity not in aln_results_hash:
-            aln_results_hash[identity] = dict()
-        if coverage not in aln_results_hash[identity]:
-            aln_results_hash[identity][coverage] = {
-                "clstr": 0,
-                "seq": 0
-            }
-        aln_results_hash[identity][coverage]["clstr"] += 1
-        aln_results_hash[identity][coverage]["seq"] += biom.get_observation_count( observation['id'] )
-    
-    for ident in list(aln_results_hash.keys()):
-        for cover in list(aln_results_hash[ident].keys()):
-            aln_results.append([
-                ident,
-                cover,
-                aln_results_hash[ident][cover]
-            ])
-    del biom
-    return aln_results
-
 def summarise_results( summary_file, biom_file, tree_count_file, tree_ids_file, rarefaction_files, rarefaction_ranks, args ):
     """
     @summary: Writes one summary of results from several logs.
@@ -530,7 +431,7 @@ def summarise_results( summary_file, biom_file, tree_count_file, tree_ids_file, 
     # Get bootstrap metrics
     bootstrap_results = None
     if args.rdp:
-        bootstrap_results = get_bootstrap_distrib( biom_file, args.bootstrap_tag, None )
+        bootstrap_results = get_bootstrap_distrib( biom_file, args.bootstrap_tag, None, args.taxonomy_ranks )
     # Get alignment metrics
     aln_results = get_alignment_distrib( biom_file, "perc_identity", "perc_query_coverage", "blast_affiliations" )
 
