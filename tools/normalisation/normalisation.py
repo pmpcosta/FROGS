@@ -25,6 +25,7 @@ __version__ = FROGS_VERSION
 _env = set_frogs_env(__file__)
 THEME_DIR = _env['THEME_DIR']
 from frogsBiom import BiomIO
+from frogsSummaryUtils import get_taxonomy_report_data
 
 
 ##################################################################################################################################################
@@ -122,11 +123,13 @@ def write_log(in_biom, num_reads, out_biom, log):
     FH_log.write("Sample name: all samples\n\tnb sequences kept: "+str(tot_seqs_after)+"\n\tnb sequences removed: "+str(nb_seqs_removed)+"\n\tnb ASV kept: "+str(nb_new_asv)+"\n\tnb ASV removed: "+str(nb_asvs_removed)+"\n")
     FH_log.close()
 
-def summarise_results( summary_file, is_delete_samples, num_reads, biom_subsample_log ):
+def summarise_results( summary_file, is_delete_samples, num_reads, biom_subsample_log, taxonomic_ranks, taxonomy_data ):
     """
     @summary: Writes one summary of results from several logs.
     @param summary_file: [str] The output file.
     @param log_files: [list] The list of path to log files (one log file by sample).
+    @param taxonomic_ranks: [list] The ordered ranks names used in the taxonomy.
+    @param taxonomy_data: [dict] Taxonomy tree/rarefaction/RDP bootstrap/Blast alignment data, see get_taxonomy_report_data().
     """
     # Get data
     # to summary ASVs number && abundances number              
@@ -189,6 +192,22 @@ def summarise_results( summary_file, is_delete_samples, num_reads, biom_subsampl
             line = line.replace( "###REMOVE_DATA###", json.dumps(summary_info) )
         elif "###TITLE###" in line:
             line = line.replace( "###TITLE###", title )
+        elif "###TAXONOMIC_RANKS###" in line:
+            line = line.replace( "###TAXONOMIC_RANKS###", json.dumps(taxonomic_ranks) )
+        elif "###TREE_DISTRIBUTION###" in line:
+            line = line.replace( "###TREE_DISTRIBUTION###", json.dumps(taxonomy_data["tree_distribution"]) )
+        elif "###SAMPLES_NAMES###" in line:
+            line = line.replace( "###SAMPLES_NAMES###", json.dumps(taxonomy_data["samples_names"]) )
+        elif "###DATA_RAREFACTION###" in line:
+            line = line.replace( "###DATA_RAREFACTION###", json.dumps(taxonomy_data["rarefaction"]) )
+        elif "###RAREFACTION_STEP_SIZE###" in line:
+            line = line.replace( "###RAREFACTION_STEP_SIZE###", json.dumps(taxonomy_data["rarefaction_step_size"]) )
+        elif "###RAREFACTION_RANKS###" in line:
+            line = line.replace( "###RAREFACTION_RANKS###", json.dumps(taxonomy_data["rarefaction_ranks"]) )
+        elif "###BOOTSTRAP_SCORES###" in line:
+            line = line.replace( "###BOOTSTRAP_SCORES###", json.dumps(taxonomy_data["bootstrap_results"]) )
+        elif "###ALIGNMENT_SCORES###" in line:
+            line = line.replace( "###ALIGNMENT_SCORES###", json.dumps(taxonomy_data["aln_results"]) )
         elif "###FROGS_VERSION###" in line:
             line = line.replace( "###FROGS_VERSION###", "\""+str(__version__)+"\"" )
         elif "###FROGS_TOOL###" in line:
@@ -251,8 +270,9 @@ if __name__ == "__main__":
     parser.add_argument('--sampling-by-min', default=False, action='store_true', help='Sampling by the number of sequences of the smallest sample. [Default: %(default)s]' )
     parser.add_argument('--delete-samples', default=False, action='store_true', help='Delete samples that have a number of sequences below the selected filter. [Default: %(default)s]')
     parser.add_argument('--seed', type=int, default=20160125, help='Seed for the random number generator, to make the random sampling reproducible. [Default: %(default)s]')
-    
-    
+    parser.add_argument('--taxonomic-ranks', nargs='+', default=["Domain", "Phylum", "Class", "Order", "Family", "Genus", "Species"], help='The ordered ranks levels used in the metadata taxonomy, if any. [Default: %(default)s]' )
+
+
     # Inputs
     group_input = parser.add_argument_group('Inputs')
     group_input.add_argument('--input-biom', required=True, help='Abundances file to normalise (format: BIOM).')
@@ -284,8 +304,11 @@ if __name__ == "__main__":
         Logger.static_write(args.log_file,'\tend: ' + time.strftime("%d %b %Y %H:%M:%S", time.localtime()) + '\n\n' )
         tmp_fastaUpdate = tmp_files.add( 'tmp_fasta_update.log' )
         BIOM_FASTA_update(args.output_biom, args.input_fasta, args.output_fasta, tmp_fastaUpdate).submit(args.log_file)
+
+        # Summarise results
         Logger.static_write(args.log_file,'\n#Summarise\n\tstart: ' + time.strftime("%d %b %Y %H:%M:%S", time.localtime()) + '\n' )
-        summarise_results( args.html, args.delete_samples, args.num_reads, tmp_subsampling )
+        taxonomy_data = get_taxonomy_report_data( args.output_biom, args.taxonomic_ranks, tmp_files, args.log_file, args.seed )
+        summarise_results( args.html, args.delete_samples, args.num_reads, tmp_subsampling, args.taxonomic_ranks, taxonomy_data )
         Logger.static_write(args.log_file,'\tend: ' + time.strftime("%d %b %Y %H:%M:%S", time.localtime()) + '\n\n' )
         Logger.static_write(args.log_file,'Application end: ' + time.strftime("%d %b %Y %H:%M:%S", time.localtime()) + '\n' )
     # Remove temporary files
