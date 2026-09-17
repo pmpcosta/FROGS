@@ -99,7 +99,6 @@ class Rarefaction(Cmd):
         step_size = int(nb_seq/nb_step)
         return max(1, step_size)
 
-
 class TaxonomyTree(Cmd):
     """
     @summary: Produces a taxonomy tree with counts by sample in extended newick format.
@@ -258,7 +257,6 @@ def impacted_blast_affi_on_blastMetrics( observation, tag, cmp_operator, thresho
 
     return blast_affiliations_out
 
-
 def impacted_blast_affi_on_blastTaxonomy(observation, taxon_list, to_keep):
     """
     @summary: return blast affiliations whithout undesired taxon
@@ -308,7 +306,6 @@ def impacted_blast_affi_on_blastTaxonomy(observation, taxon_list, to_keep):
 #             blast_affiliations_out[idx] = blast_affi
 #     return blast_affiliations_out
 
-
 def update_blast_metadata(metadata_dict, kept_affiliations):
     """
     @summary : return impact status
@@ -345,7 +342,6 @@ def update_blast_metadata(metadata_dict, kept_affiliations):
     else:
         return False
 
-
 def add_obs(input_biom, observation_name, observation_metadata, output_biom):
     """
     @summary : add observation and sample count from an input biom to an output biom with updated metadata
@@ -359,7 +355,6 @@ def add_obs(input_biom, observation_name, observation_metadata, output_biom):
     for sample_name in input_biom.get_samples_names():
         if input_biom.get_count(observation_name,sample_name) > 0:
             output_biom.add_count(observation_name,sample_name, input_biom.get_count(observation_name,sample_name))
-
 
 def get_uniq_tax ( indexed_affiliations):
     """
@@ -449,7 +444,7 @@ def filter_biom(in_biom_file, impacted_file, output_file, params):
 
             # add blast evalue criteria
             if params.max_blast_evalue:
-                label = "Blast evalue > " + str(args.max_blast_evalue)
+                label = "Blast evalue > " + str(params.max_blast_evalue)
                 out_blast_affiliations['filter_on_evalue'] = impacted_blast_affi_on_blastMetrics(observation, "evalue", "<=", params.max_blast_evalue)
                 uniq_tax = get_uniq_tax(out_blast_affiliations['filter_on_evalue'])
                 if len(uniq_tax) != len(tax_in):
@@ -463,7 +458,7 @@ def filter_biom(in_biom_file, impacted_file, output_file, params):
 
             # add blast identity criteria
             if params.min_blast_identity:
-                label = "Blast identity < " + str(args.min_blast_identity)
+                label = "Blast identity < " + str(params.min_blast_identity)
                 out_blast_affiliations['filter_on_identity'] = impacted_blast_affi_on_blastMetrics(observation, "perc_identity", ">=", params.min_blast_identity)
                 uniq_tax = get_uniq_tax(out_blast_affiliations['filter_on_identity'])
                 if len(uniq_tax) != len(tax_in):
@@ -477,7 +472,7 @@ def filter_biom(in_biom_file, impacted_file, output_file, params):
 
             # add blast min query coverage criteria
             if params.min_blast_coverage:
-                label = "Blast coverage < " + str(args.min_blast_coverage)
+                label = "Blast coverage < " + str(params.min_blast_coverage)
                 out_blast_affiliations['filter_on_coverage'] = impacted_blast_affi_on_blastMetrics(observation, "perc_query_coverage", ">=", params.min_blast_coverage)
                 uniq_tax = get_uniq_tax(out_blast_affiliations['filter_on_coverage'])
                 if len(uniq_tax) != len(tax_in):
@@ -491,7 +486,7 @@ def filter_biom(in_biom_file, impacted_file, output_file, params):
 
             # add blast min subject coverage criteria 
             if params.min_blast_subject_coverage:
-                label = "Blast subject coverage < " + str(args.min_blast_subject_coverage)
+                label = "Blast subject coverage < " + str(params.min_blast_subject_coverage)
                 out_blast_affiliations['filter_on_min_subject_coverage'] = impacted_blast_affi_on_blastMetrics(observation, "perc_subject_coverage", ">=", params.min_blast_subject_coverage)
                 uniq_tax = get_uniq_tax(out_blast_affiliations['filter_on_min_subject_coverage'])
                 if len(uniq_tax) != len(tax_in):
@@ -505,7 +500,7 @@ def filter_biom(in_biom_file, impacted_file, output_file, params):
 			
             # add blast max subject coverage criteria 
             if params.max_blast_subject_coverage:
-                label = "Blast subject coverage > " + str(args.max_blast_subject_coverage)
+                label = "Blast subject coverage > " + str(params.max_blast_subject_coverage)
                 out_blast_affiliations['filter_on_max_subject_coverage'] = impacted_blast_affi_on_blastMetrics(observation, "perc_subject_coverage", "<=", params.max_blast_subject_coverage)
                 uniq_tax = get_uniq_tax(out_blast_affiliations['filter_on_max_subject_coverage'])
                 if len(uniq_tax) != len(tax_in):
@@ -615,105 +610,6 @@ def filter_biom(in_biom_file, impacted_file, output_file, params):
     BiomIO.write( impacted_file, impacted_biom )
 
     return impacted_dict
-
-def get_bootstrap_distrib( input_biom, bootstrap_tag, multiple_tag ):
-    """
-    @summary: Returns by taxonomic rank the count (seq and clstr) for the different bootstrap categories.
-    @param input_biom: The path to the processed BIOM.
-    @param bootstrap_tag: The metadata tag used in BIOM file to store the taxonomy bootstraps.
-    @param multiple_tag: The metadata tag used in BIOM file to store the list of possible taxonomies.
-    @returns: [dict] By taxonomic rank the count for the different bootstrap categories.
-              Example:
-                {
-                    "Phylum": {
-                        "80": { "clstr": 1, "seq":100 },
-                        "90": {    "clstr": 2,    "seq":400 },
-                        "100": { "clstr": 50, "seq":20000 },
-                    },
-                    "Genus":{
-                        "80":{ "clstr": 1, "seq":100 },
-                        "90":{ "clstr": 2, "seq":400 },
-                        "100":{ "clstr": 50, "seq":20000 },
-                    }
-                }
-    """
-    bootstrap_results = dict()
-
-    biom = BiomIO.from_json( input_biom )
-    for observation in biom.get_observations():
-        observation_metadata = observation['metadata']
-        bootstrap = None
-        if multiple_tag is not None:
-            if multiple_tag in observation_metadata and observation_metadata[multiple_tag] is not None and len(observation_metadata[multiple_tag]) > 0:
-                bootstrap = observation_metadata[multiple_tag][0][bootstrap_tag]
-        else:
-            if bootstrap_tag in observation_metadata:
-                bootstrap = observation_metadata[bootstrap_tag]
-        if bootstrap is not None:
-            for taxonomy_depth, rank_bootstrap in enumerate( bootstrap ):
-                rank_bootstrap = rank_bootstrap * 100
-                rank = args.taxonomic_ranks[taxonomy_depth]
-                if rank not in bootstrap_results:
-                    bootstrap_results[rank] = dict()
-                if rank_bootstrap not in bootstrap_results[rank]:
-                    bootstrap_results[rank][rank_bootstrap] = {
-                        "clstr": 0,
-                        "seq": 0
-                    }
-                bootstrap_results[rank][rank_bootstrap]["clstr"] += 1
-                bootstrap_results[rank][rank_bootstrap]["seq"] += biom.get_observation_count( observation['id'] )
-    del biom
-    return bootstrap_results
-
-def get_alignment_distrib( input_biom, identity_tag, coverage_tag, multiple_tag ):
-    """
-    @summary: Returns by taxonomic rank the count (seq and clstr) for the different identity/coverage.
-    @param input_biom: The path to the processed BIOM.
-    @param identity_tag: The metadata tag used in BIOM file to store the alignment identity.
-    @param coverage_tag: The metadata tag used in BIOM file to store the alignment query coverage.
-    @param multiple_tag: The metadata tag used in BIOM file to store the list of possible taxonomies.
-    @returns: [list] By taxonomic rank the count for the different identity/coverage.
-              Example:
-                [
-                    [100, 100, { "clstr": 53, "seq": 20500 }],
-                    [99, 100, { "clstr": 35, "seq": 18000 }],
-                    [90, 95, { "clstr": 1, "seq": 10 }],
-                ]
-    """
-    biom = BiomIO.from_json( input_biom )
-    aln_results = list()
-    aln_results_hash = dict()
-    for observation in biom.get_observations():
-        observation_metadata = observation['metadata']
-        identity = 0
-        coverage = 0
-        if multiple_tag is not None:
-            if multiple_tag in observation_metadata and observation_metadata[multiple_tag] is not None and len(observation_metadata[multiple_tag]) > 0:
-                identity = observation_metadata[multiple_tag][0][identity_tag]
-                coverage = observation_metadata[multiple_tag][0][coverage_tag]
-        else:
-            if identity_tag in observation_metadata and coverage_tag in observation_metadata:
-                identity = observation_metadata[identity_tag]
-                coverage = observation_metadata[coverage_tag]
-        if identity not in aln_results_hash:
-            aln_results_hash[identity] = dict()
-        if coverage not in aln_results_hash[identity]:
-            aln_results_hash[identity][coverage] = {
-                "clstr": 0,
-                "seq": 0
-            }
-        aln_results_hash[identity][coverage]["clstr"] += 1
-        aln_results_hash[identity][coverage]["seq"] += biom.get_observation_count( observation['id'] )
-    
-    for ident in list(aln_results_hash.keys()):
-        for cover in list(aln_results_hash[ident].keys()):
-            aln_results.append([
-                ident,
-                cover,
-                aln_results_hash[ident][cover]
-            ])
-    del biom
-    return aln_results
 
 def write_summary( summary_file, input_biom, output_biom, discards, tree_count_file, tree_ids_file, rarefaction_files, rarefaction_ranks, params ):
     """
@@ -871,6 +767,8 @@ def write_summary( summary_file, input_biom, output_biom, discards, tree_count_f
 
     # Remove taxon from taxon_lost if present in output biom
     out_biom = BiomIO.from_json( output_biom )
+    is_blast_tax = out_biom.has_observation_metadata('blast_taxonomy')
+    is_rdp_tax = out_biom.has_observation_metadata('rdp_taxonomy')
     for observation_name in out_biom.get_observations_names():
         # track lost rdp taxon
         if 'RDP' in taxon_lost and out_biom.get_observation_metadata(observation_name)['rdp_taxonomy'] is not None:
@@ -922,10 +820,12 @@ def write_summary( summary_file, input_biom, output_biom, discards, tree_count_f
 
     # Get bootstrap metrics
     bootstrap_results = None
-    if args.bootstrap_tag is not None:
-        bootstrap_results = get_bootstrap_distrib( output_biom, args.bootstrap_tag, args.multiple_tag )
+    if is_rdp_tax :
+        bootstrap_results = get_bootstrap_distrib( output_biom, "rdp_bootstrap", None, params.taxonomic_ranks )
     # Get alignment metrics
-    aln_results = get_alignment_distrib( output_biom, "perc_identity", "perc_query_coverage", "blast_affiliations" )
+    aln_results = None
+    if is_blast_tax :
+        aln_results = get_alignment_distrib( output_biom, "perc_identity", "perc_query_coverage", "blast_affiliations" )
 
     # Write summary results
     FH_summary_tpl = open( os.path.join(CURRENT_DIR, "affiliation_filters_tpl.html") )
@@ -982,7 +882,7 @@ def write_summary( summary_file, input_biom, output_biom, discards, tree_count_f
         elif "###SAMPLES_DATA###" in line:
             line = line.replace( "###SAMPLES_DATA###", json.dumps(samples_results) )
         elif "###TAXONOMY_RANKS###" in line:
-            line = line.replace( "###TAXONOMY_RANKS###", json.dumps(args.taxonomic_ranks) )
+            line = line.replace( "###TAXONOMY_RANKS###", json.dumps(params.taxonomic_ranks) )
         elif "###FROGS_VERSION###" in line:
             line = line.replace( "###FROGS_VERSION###", "\""+str(__version__)+"\"" )
         elif "###FROGS_TOOL###" in line:
@@ -1024,7 +924,6 @@ def process( args ):
             UpdateFasta( args.output_biom, args.input_fasta, args.output_fasta, update_fasta_log ).submit( args.log_file )
         
         # Affiliation stats
-
         tax_depth = [args.taxonomic_ranks.index(rank) for rank in args.taxonomic_ranks]
         rarefaction_ranks = args.taxonomic_ranks
         rarefaction_cmd = Rarefaction(args.output_biom, tmpFiles, "blast_taxonomy", tax_depth, args.seed)
@@ -1058,13 +957,6 @@ if __name__ == '__main__':
     
     parser.add_argument('--taxonomic-ranks', nargs='+', default=["Domain", "Phylum", "Class", "Order", "Family", "Genus", "Species"], help='The ordered ranks levels used in the metadata taxonomy. [Default: %(default)s]' )
     parser.add_argument('--seed', type=int, default=20160125, help='Seed for the random number generator used by the rarefaction curves, to make them reproducible. [Default: %(default)s]')
-    group_exclusion_taxonomy = parser.add_mutually_exclusive_group()
-    group_exclusion_taxonomy.add_argument( '--taxonomy-tag', type=str, help='The metadata tag used in BIOM file to store the taxonomy. Use this parameter if the taxonomic affiliation has been processed by a software that adds only one affiliation or if you does not have a metadata with the consensus taxonomy (see "--tax-consensus-tag").Not allowed with --tax-consensus-tag. [Default: %(default)s]' )
-    group_exclusion_taxonomy.add_argument( '--tax-consensus-tag', type=str, default="blast_taxonomy", help='The metadata tag used in BIOM file to store the consensus taxonomy. This parameter is used instead of "--taxonomy-tag" when you have several affiliations for each ASV. [Default: %(default)s]' )
-    parser.add_argument( '--multiple-tag', type=str, default=None, help='The metadata tag used in BIOM file to store the list of possible taxonomies. Use this parameter if the taxonomic affiliation has been processed by a software that adds several affiliation in the BIOM file (example: same score ambiguity). [Default: %(default)s]' )
-    parser.add_argument( '--bootstrap-tag', type=str, default=None, help='The metadata tag used in BIOM file to store the taxonomy bootstraps. [Default: %(default)s]' )
-    parser.add_argument( '--identity-tag', type=str, default=None, help='The metadata tag used in BIOM file to store the alignment identity. [Default: %(default)s]' )
-    parser.add_argument( '--coverage-tag', type=str, default=None, help='The metadata tag used in BIOM file to store the alignment observation coverage. [Default: %(default)s]' )
     #     Filters behavior
     group_filter_bh = parser.add_argument_group( 'Filters behavior' )
     group_exclusion_filter_bh = group_filter_bh.add_mutually_exclusive_group()

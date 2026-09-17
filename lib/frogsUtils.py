@@ -398,14 +398,14 @@ def get_bootstrap_distrib( input_biom, bootstrap_tag, multiple_tag, taxonomic_ra
     @returns: [dict] By taxonomic rank the count for the different bootstrap categories.
               Example:
                 {
-                    "Phylum": {
-                        "80": { "clstr": 1, "seq":100 },
-                        "90": {    "clstr": 2,    "seq":400 },
+                    "Phylum":  {
+                        "80":  { "clstr": 1,  "seq":100 },
+                        "90":  { "clstr": 2,  "seq":400 },
                         "100": { "clstr": 50, "seq":20000 },
                     },
                     "Genus":{
-                        "80":{ "clstr": 1, "seq":100 },
-                        "90":{ "clstr": 2, "seq":400 },
+                        "80": { "clstr": 1, "seq":100 },
+                        "90": { "clstr": 2, "seq":400 },
                         "100":{ "clstr": 50, "seq":20000 },
                     }
                 }

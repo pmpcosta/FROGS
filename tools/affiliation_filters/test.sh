@@ -23,8 +23,7 @@ mkdir -p $OUT
 --min-blast-identity 100 \
 --min-blast-coverage 100 \
 --max-blast-evalue 0 \
---delete \
---bootstrap-tag rdp_bootstrap
+--delete
 
 
 echo ""
