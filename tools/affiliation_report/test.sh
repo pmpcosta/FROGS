@@ -6,24 +6,10 @@ then
     mkdir test
 fi
 
-# Blast consensus tax
-echo "# Blast consensus tax"
+# Blast and RDP taxonomy are auto-detected from the BIOM metadata
+echo "# Affiliation report"
 ./affiliation_report.py \
   --input-biom data/set500_B_affiliation.biom \
-  --html test/affiliations_metrics1.html \
-  --log-file test/log1.txt \
-  --tax-consensus-tag "blast_taxonomy" \
-  --identity-tag "perc_identity" \
-  --coverage-tag "perc_query_coverage" \
-  --multiple-tag "blast_affiliations" \
-  --rarefaction-ranks Family Genus Species
-
-# RDP
-echo "# RDP"
-./affiliation_report.py \
-  --input-biom data/set500_B_affiliation.biom \
-  --html test/affiliations_metrics3.html \
-  --log-file test/log3.txt \
-  --taxonomy-tag "rdp_taxonomy" \
-  --bootstrap-tag "rdp_bootstrap" \
+  --html test/affiliations_metrics.html \
+  --log-file test/log.txt \
   --rarefaction-ranks Family Genus Species
