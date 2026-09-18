@@ -31,95 +31,12 @@ _env = set_frogs_env(__file__)
 THEME_DIR = _env['THEME_DIR']
 from frogsBiom import BiomIO
 from frogsSequenceIO import *
+from frogsSummaryUtils import get_taxonomy_report_data
 
 
 ###################################################################################################################
 ###                                 ASV AFFILIATION CLASSES                                                     ###
 ###################################################################################################################
-class Rarefaction(Cmd):
-    """
-    @summary: Writes by sample the rarefaction data.
-    """
-    def __init__(self, in_biom, tmp_files_manager, taxonomy_tag, rarefaction_levels, seed=None):
-        """
-        @param in_biom: [str] The processed BIOM path.
-        @param out_tsv: [str] The path of the output.
-        @param taxonomy_tag: [str] The metadata title for the taxonomy in BIOM file.
-        @param rarefaction_levels: [list] The taxonomy level(s) used to evaluate diversity.
-        @param seed: [int] Seed for the random number generator, to make the rarefaction reproducible.
-        """
-        # Step size management
-        self.in_biom = in_biom
-        step_size = self.get_step_size()
-        # Out files management
-        out_basename_pattern = "rarefaction_rank_##RANK##.tsv"
-        out_files = list()
-        out_files.append( tmp_files_manager.add(out_basename_pattern.replace('##RANK##', 'asv')) )
-
-        for rank in rarefaction_levels:
-            out_files.append( tmp_files_manager.add(out_basename_pattern.replace('##RANK##', str(rank))) )
-        out_path_pattern = os.path.join( tmp_files_manager.tmp_dir, tmp_files_manager.prefix + "_" + out_basename_pattern )
-        # Cmd
-        Cmd.__init__( self,
-                      'biomTools.py',
-                      'Writes by sample the rarefaction data for rank(s) ' + ', '.join([str(lvl) for lvl in rarefaction_levels]) + '.',
-                      'rarefaction --input-file ' + in_biom + ' --output-file-pattern ' + out_path_pattern + ' --taxonomy-key "' + taxonomy_tag + '" --step-size ' + str(step_size) + ' --ranks ' + ' '.join([str(lvl) for lvl in rarefaction_levels]) + (' --seed ' + str(seed) if seed is not None else ''),
-                      '--version' )
-        self.output_files = out_files
-        
-    def get_version(self):   
-        return Cmd.get_version(self, 'stdout').strip()        
-
-    def get_step_size(self, nb_step=35):
-        """
-        @summary: Returns the step size to obtain 'nb_step' steps or more in 3/4 of samples.
-        @param nb_step: [int] The number of expected steps.
-        @returns: [int] The step size.
-        """
-        counts = list()
-        # Get the number of sequences by sample
-        biom = BiomIO.from_json( self.in_biom )
-        for sample_name in biom.get_samples_names():
-            counts.append( biom.get_sample_count(sample_name) )
-        del biom
-        counts = sorted(counts)
-        nb_samples = len(counts)
-        # Finds the lower quartile number of sequences
-        lower_quartile_idx = int(nb_samples/4)
-        nb_seq = counts[lower_quartile_idx]
-        # If lower quartile sample is empty
-        if nb_seq == 0:
-            idx = 1
-            while (lower_quartile_idx + idx) < nb_samples and counts[lower_quartile_idx + idx] == 0:
-                idx += 1
-            if (lower_quartile_idx + idx) < nb_samples:
-                nb_seq = counts[lower_quartile_idx + idx]
-        step_size = int(nb_seq/nb_step)
-        return max(1, step_size)
-
-
-class TaxonomyTree(Cmd):
-    """
-    @summary: Produces a taxonomy tree with counts by sample in extended newick format.
-    """
-    def __init__(self, in_biom, taxonomy_tag, out_tree, out_ids):
-        """
-        @param in_biom: [str] The processed BIOM path.
-        @param taxonomy_tag: [str] The metadata title for the taxonomy in BIOM file.
-        @param out_tree: [str] Path to the enewick output.
-        @param out_ids: [str] Path to the IDs/samples output.
-        """
-        # Cmd
-        Cmd.__init__( self,
-                      'biomTools.py',
-                      'Produces a taxonomy tree with counts by sample.',
-                      'treeCount --input-file ' + in_biom + ' --taxonomy-key "' + taxonomy_tag + '" --output-enewick ' + out_tree + ' --output-samples ' + out_ids,
-                      '--version' )
-                      
-    def get_version(self):   
-        return Cmd.get_version(self, 'stdout').strip()                      
-
-
 class Blast(Cmd):
     def __init__(self, ref_fasta, query_fasta, output_blast, nb_cpus):
         """
@@ -407,64 +324,24 @@ def split_fasta(fasta_file, tmp_files_manager, nb, out_list, log_file):
         FH_log.write( "\tWrote " + str(out_file['nb_seq']) + " records to " + out_file['file_path'] + "\n" )
     FH_log.close()
 
-def summarise_results( summary_file, biom_file, tree_count_file, tree_ids_file, rarefaction_files, rarefaction_ranks, args ):
+def summarise_results( summary_file, biom_file, taxonomy_data, args ):
     """
     @summary: Writes one summary of results from several logs.
     @param summary_file: [str] The path to output file.
     @param biom_file: [str] The path to the BIOM file.
-    @param taxonomy_ranks: [list] The ordered ranks levels present in the reference databank.
+    @param taxonomy_data: [dict] Taxonomy tree/rarefaction/RDP bootstrap/Blast alignment data, see get_taxonomy_report_data().
     """
     # Get data
     global_results, samples_results = get_results( biom_file )
-    
-    # Get taxonomy distribution
-    FH_tree_count = open( tree_count_file )
-    newick_tree = FH_tree_count.readline()
-    FH_tree_count.close()
-    ordered_samples_names = list()
-    FH_tree_ids = open( tree_ids_file )
-    for line in FH_tree_ids:
-        id, sample_name = line.strip().split( "\t", 1 )
-        ordered_samples_names.append( sample_name )
-    FH_tree_ids.close()
 
-    # Get bootstrap metrics
-    bootstrap_results = None
-    if args.rdp:
-        bootstrap_results = get_bootstrap_distrib( biom_file, args.bootstrap_tag, None, args.taxonomy_ranks )
-    # Get alignment metrics
-    aln_results = get_alignment_distrib( biom_file, "perc_identity", "perc_query_coverage", "blast_affiliations" )
-
-    # Get rarefaction data
-    rarefaction_step_size = None
-    rarefaction = None
-    biom = BiomIO.from_json( biom_file )
-    rarefaction_ranks.append('ASVs')
-    for rank_idx, current_file in enumerate(rarefaction_files):
-        rank = rarefaction_ranks[rank_idx]
-        FH_rarefaction = open( current_file )
-        for line in FH_rarefaction:
-            fields = list(map(str.strip, line.split("\t")))
-            if line.startswith('#'):
-                samples = fields[1:]
-                if rarefaction is None:
-                    rarefaction = dict()
-                    for sample in samples:
-                        rarefaction[sample] = dict()
-                        rarefaction[sample]['nb_asv'] = len([ i for i in biom.get_sample_obs(sample) if i >0 ])
-                        rarefaction[sample]['nb_seq'] = biom.get_sample_count( sample )
-                for sample in samples:
-                    rarefaction[sample][rank] = list()
-            else:
-                if rarefaction_step_size is None:
-                    rarefaction_step_size = int(fields[0])
-                if rank not in rarefaction[sample]:
-                    rarefaction[sample][rank] = list()
-                for idx, sample in enumerate(samples):
-                    if fields[idx+1] != "":
-                        rarefaction[sample][rank].append( int(fields[idx+1]) )
-        FH_rarefaction.close()
-    del biom
+    # Get taxonomy distribution / rarefaction / RDP bootstrap / Blast alignment metrics
+    newick_tree = taxonomy_data["tree_distribution"]
+    ordered_samples_names = taxonomy_data["samples_names"]
+    rarefaction = taxonomy_data["rarefaction"]
+    rarefaction_step_size = taxonomy_data["rarefaction_step_size"]
+    rarefaction_ranks = taxonomy_data["rarefaction_ranks"]
+    bootstrap_results = taxonomy_data["bootstrap_results"]
+    aln_results = taxonomy_data["aln_results"]
 
     # Write
     FH_summary_tpl = open( os.path.join(CURRENT_DIR, "taxonomic_affiliation_tpl.html") )
@@ -688,15 +565,6 @@ if __name__ == "__main__":
     parser.add_argument('--rdp', default=False,  action='store_true',  help="Use RDP classifier to affiliate ASV [Default: %(default)s]")
     parser.add_argument('--seed', type=int, default=20160125, help='Seed for the random number generator used by the rarefaction curves, to make them reproducible. [Default: %(default)s]')
     
-    #parser.add_argument( '--rarefaction-ranks', nargs='*', default=["Phylum", "Class", "Order", "Family", "Genus", "Species"], help='The ranks that will be evaluated in rarefaction. [Default: %(default)s]' )
-    group_exclusion_taxonomy = parser.add_mutually_exclusive_group()
-    group_exclusion_taxonomy.add_argument( '--taxonomy-tag', type=str, help='The metadata tag used in BIOM file to store the taxonomy. Use this parameter if the taxonomic affiliation has been processed by a software that adds only one affiliation or if you does not have a metadata with the consensus taxonomy (see "--tax-consensus-tag").Not allowed with --tax-consensus-tag. [Default: %(default)s]' )
-    group_exclusion_taxonomy.add_argument( '--tax-consensus-tag', type=str, default="blast_taxonomy", help='The metadata tag used in BIOM file to store the consensus taxonomy. This parameter is used instead of "--taxonomy-tag" when you have several affiliations for each ASV. [Default: %(default)s]' )
-    parser.add_argument( '--multiple-tag', type=str, default=None, help='The metadata tag used in BIOM file to store the list of possible taxonomies. Use this parameter if the taxonomic affiliation has been processed by a software that adds several affiliation in the BIOM file (example: same score ambiguity). [Default: %(default)s]' )
-    parser.add_argument( '--bootstrap-tag', type=str, default=None, help='The metadata tag used in BIOM file to store the taxonomy bootstraps. [Default: %(default)s]' )
-    parser.add_argument( '--identity-tag', type=str, default=None, help='The metadata tag used in BIOM file to store the alignment identity. [Default: %(default)s]' )
-    parser.add_argument( '--coverage-tag', type=str, default=None, help='The metadata tag used in BIOM file to store the alignment observation coverage. [Default: %(default)s]' )
-    
     # Inputs
     group_input = parser.add_argument_group('Inputs')
     group_input.add_argument('--reference', required=True, help='Preformated reference file (format: blast-indexed FASTA).')
@@ -741,10 +609,6 @@ if __name__ == "__main__":
     log_blast_list = []
     # merge aln
     aln_out = ""
-
-    # Set default options
-    if args.rdp:
-        args.bootstrap_tag = "rdp_bootstrap"
 
     # Process
     try:
@@ -836,20 +700,9 @@ if __name__ == "__main__":
         # Convert to output file
         AddAffiliation2Biom( args.reference, blast_out_list + needleall_tsv_out_list, rdp_out_list, args.input_biom, args.output_biom ).submit( args.log_file )
         
-        # Affiliation stats
-        tax_depth = [args.taxonomy_ranks.index(rank) for rank in args.taxonomy_ranks]
-        rarefaction_ranks = args.taxonomy_ranks
-        rarefaction_cmd = Rarefaction(args.output_biom, tmpFiles, "blast_taxonomy", tax_depth, args.seed)
-        rarefaction_cmd.submit( args.log_file )
-        rarefaction_files = rarefaction_cmd.output_files
-        # Put ASVs rarefaction file at the end , after species 
-        rarefaction_files.append(rarefaction_files.pop(0))
-        # Taxonomy tree
-        tree_count_file = tmpFiles.add( "taxCount.enewick" )
-        tree_ids_file = tmpFiles.add( "taxCount_ids.tsv" )
-        TaxonomyTree(args.output_biom, "blast_taxonomy", tree_count_file, tree_ids_file).submit( args.log_file )
-        
-        summarise_results( args.html, args.output_biom, tree_count_file, tree_ids_file, rarefaction_files, rarefaction_ranks, args )
+        # Affiliation stats (taxonomy tree, rarefaction, RDP bootstrap, Blast alignment metrics)
+        taxonomy_data = get_taxonomy_report_data( args.output_biom, args.taxonomy_ranks, tmpFiles, args.log_file, args.seed )
+        summarise_results( args.html, args.output_biom, taxonomy_data, args )
 
     finally:
         if not args.debug:
