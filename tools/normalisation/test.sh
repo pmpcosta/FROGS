@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# to activate dependencies
+# conda activate frogs@5.1.0
+
 # Create output folder
 if [ ! -d "test" ]
 then
@@ -12,19 +15,19 @@ echo "up to 2000 reads"
 ./normalisation.py \
  --num-reads 2000 \
  --delete-samples \
- --input-biom data/non_chimera_500sp.biom2 \
+ --input-biom data/non_chimera_500sp.biom \
  --input-fasta data/non_chimera_500sp.fasta \
- --output-biom test/test_aff_N1000.biom \
- --output-fasta test/test_aff_N1000.fasta \
- --html test/summary_N1000.html \
- --log-file test/log_N1000.txt
+ --output-biom test/test_no-aff_N2000.biom \
+ --output-fasta test/test_no-aff_N2000.fasta \
+ --html test/test_no-aff_N2000.html \
+ --log-file test/test_no-aff_N2000.log
 
 echo "by min depth"
 ./normalisation.py \
  --sampling-by-min \
- --input-biom data/non_chimera_500sp.biom2 \
+ --input-biom data/non_chimera_500sp.biom \
  --input-fasta data/non_chimera_500sp.fasta \
- --output-biom test/test_aff_bymin.biom \
- --output-fasta test/test_aff_bymin.fasta \
- --html test/summary_bymin.html \
- --log-file test/log_bymin.txt
+ --output-biom test/test_no-aff_bymin.biom \
+ --output-fasta test/test_no-aff_bymin.fasta \
+ --html test/test_no-aff_bymin.html \
+ --log-file test/test_no-aff_bymin.log
