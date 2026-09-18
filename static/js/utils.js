@@ -394,7 +394,7 @@ var histogramOption = function(pTitle, pYTitle, pCategories, pSeries, unity) {
     }
 }
 
-var lineOption = function(pTitle, pXTitle, pYTitle, pXCategories, pData) {
+var lineOption = function(pTitle, pXTitle, pYTitle, pXCategories, pData, pXUnit = '', pYUnit = '') {
     let xMin = Math.min(
         ...pData.flatMap(serie => serie.data.map(point => point[0]))
     );
@@ -411,11 +411,11 @@ var lineOption = function(pTitle, pXTitle, pYTitle, pXCategories, pData) {
             trigger: 'item',
             axisPointer: { show: false },
             formatter: function (params) {
-                let tooltip_head = '<b>Length ' + params.value[0] + ' nt</b>';
+                let tooltip_head = '<b>' + pXTitle + ' ' + params.value[0] + (pXUnit ? ' ' + pXUnit : '') + '</b>';
                 let tooltip_body = '<tr>' +
                 '<td style="color:' + params.color + '">' + params.seriesName + ': </td>' +
                 '<td>' + numberDisplay(params.value[1]) + '</td>' +
-                '<td> seq</td>' +
+                '<td>' + (pYUnit ? ' ' + pYUnit : '') + '</td>' +
                 '</tr>';
             return tooltip_head + '<table>' + tooltip_body + '</table>';
             }
