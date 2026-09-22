@@ -25,8 +25,8 @@ __status__ = 'prod'
 
 import os
 import sys
-import random
 import argparse
+import numpy as np
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 LIB_DIR = os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "lib"))
@@ -113,12 +113,10 @@ def update_tree_for_sample( biom, tree, sample_name, taxonomy_key, sample_id=Non
 def task_sampling( args ):
     if args.nb_sampled is None and args.sampled_ratio is None and not args.sampling_by_min:
         raise_exception( Exception('\n\n#ERROR : --sampling-by-min, --nb-sampled or --sampled-ratio must be provided.\n\n'))
-    if args.seed is not None:
-        random.seed( args.seed )
-    sampling_by_sample( args.input_file, args.output_file, args.sampling_by_min, args.delete_samples, args.nb_sampled, args.sampled_ratio )
+    sampling_by_sample( args.input_file, args.output_file, args.sampling_by_min, args.delete_samples, args.nb_sampled, args.sampled_ratio, args.seed )
 
 
-def sampling_by_sample( input_biom, output_biom, sampling_by_min, delete_samples, nb_sampled=None, sampled_ratio=None ):
+def sampling_by_sample( input_biom, output_biom, sampling_by_min, delete_samples, nb_sampled=None, sampled_ratio=None, seed=None ):
     """
     @summary: Writes a BIOM after a random sampling in each sample.
     @param input_biom: [str] Path to the processed BIOM.
@@ -127,8 +125,10 @@ def sampling_by_sample( input_biom, output_biom, sampling_by_min, delete_samples
     @param sampled_ratio: [float] Ratio of sampled sequences by sample.
     @param sampling_by_min : [boolean] Sampling by the number of the smallest sample.
     @param delete_samples : [boolean] Delete samples that have a number of sequences below the selected filter.
+    @param seed: [int] Seed for the random number generator, to make the sampling reproducible.
     @note: nb_sampled and sampled_ratio are mutually exclusive.
     """
+    rng = np.random.default_rng( seed )
     initial_biom = BiomIO.from_json( input_biom )
     new_biom = Biom(
                     matrix_type="sparse",
@@ -138,30 +138,26 @@ def sampling_by_sample( input_biom, output_biom, sampling_by_min, delete_samples
     if sampling_by_min:
         nb_sampled = min([initial_biom.get_sample_count(sample_name) for sample_name in initial_biom.get_samples_names()])
 
+    if nb_sampled is not None:
+        nb_sampled = int(nb_sampled)
+
     for sample_name in initial_biom.get_samples_names():
         new_biom.add_sample( sample_name, initial_biom.get_sample_metadata(sample_name) )
         sample_seq = initial_biom.get_sample_count(sample_name)
-        sample_nb_sampled = nb_sampled
         if nb_sampled is None:
             sample_nb_sampled = int(sample_seq * sampled_ratio)
+        elif sample_seq < nb_sampled and delete_samples:
+            new_biom.remove_samples([str(sample_name)])
+            continue
         else:
-            nb_sampled = int(nb_sampled)
-            if sample_seq < nb_sampled and not delete_samples:
-                sample_nb_sampled = sample_seq
-                # raise_exception( Exception( "\n\n#ERROR : " + str(sample_nb_sampled) + " sequences cannot be sampled in sample '" + str(sample_name) + "'. It only contains " + str(sample_seq) + " sequences.\n\n" ))
-            if sample_seq < nb_sampled and delete_samples:
-                    new_biom.remove_samples([str(sample_name)])
-            else:
-                for current_nb_iter in range(sample_nb_sampled):
-                    # Take an observation in initial BIOM
-                    selected_observation = initial_biom.random_obs_by_sample(sample_name)
-                    selected_observation_id = selected_observation['id']
-                    initial_biom.subtract_count( selected_observation_id, sample_name, 1 )
-                    # Put in new BIOM
-                    if selected_observation_id not in observations_already_added:
-                        new_biom.add_observation( selected_observation_id, initial_biom.get_observation_metadata(selected_observation_id) )
-                        observations_already_added[selected_observation_id] = True
-                    new_biom.add_count( selected_observation_id, sample_name, 1 )
+            sample_nb_sampled = min(nb_sampled, sample_seq)
+        sampled = initial_biom.subsample_sample( sample_name, sample_nb_sampled, rng )
+        for row_idx in np.flatnonzero(sampled):
+            selected_observation_id = initial_biom.rows[row_idx]['id']
+            if selected_observation_id not in observations_already_added:
+                new_biom.add_observation( selected_observation_id, initial_biom.get_observation_metadata(selected_observation_id) )
+                observations_already_added[selected_observation_id] = True
+            new_biom.add_count( selected_observation_id, sample_name, int(sampled[row_idx]) )
     BiomIO.write( output_biom, new_biom )
 
 
@@ -171,21 +167,15 @@ def sampling_by_sample( input_biom, output_biom, sampling_by_min, delete_samples
 #
 ####################################################################################################################
 def task_rarefaction( args ):
-    if args.seed is not None:
-        random.seed( args.seed )
-    rarefaction_data = rarefaction( args.input_file, args.step_size, args.ranks, args.taxonomy_key)
-    asv_rank = args.ranks[-1]+1
-    rarefaction_data = rarefaction_asv(args.input_file, asv_rank, rarefaction_data, args.step_size)
-    output_file = args.output_file_pattern.replace('##RANK##', 'asv')
-    write_output( output_file, rarefaction_data[asv_rank], args.step_size )
-    for current_rank in args.ranks:
+    rarefaction_data = rarefaction( args.input_file, args.step_size, args.ranks, args.taxonomy_key, args.seed )
+    for current_rank in ["asv"] + args.ranks:
         output_file = args.output_file_pattern.replace('##RANK##', str(current_rank))
         write_output( output_file, rarefaction_data[current_rank], args.step_size )
 
 
-def rarefaction( input_biom, interval=10000, ranks=None, taxonomy_key="taxonomy" ):
+def rarefaction( input_biom, interval=10000, ranks=None, taxonomy_key="taxonomy", seed=None ):
     """
-    @summary: Returns the rarefaction by ranks by samples.
+    @summary: Returns the rarefaction by ranks (and by ASV) by samples.
     @param input_biom: [str] Path to the biom file processed.
     @param interval: [int] Size of first sampling.
     @param ranks: [list] The rank(s) level for the diversity.
@@ -200,69 +190,53 @@ def rarefaction( input_biom, interval=10000, ranks=None, taxonomy_key="taxonomy"
                        With rank 3 : 3 different groups
                        With rank 4 or 5 or 6 : 4 different groups
     @param taxonomy_key : [str] The metadata title for the taxonomy in the input.
-    @return: [dict] By ranks by samples the list of differents taxa for each steps.
+    @param seed: [int] Seed for the random number generator, to make the rarefaction reproducible.
+    @return: [dict] By ranks (and "asv" for the ASVs) by samples the list of differents taxa for each steps.
               Example :
                  {
                    1: {
                         "sampleA" : [10, 20, 22, 23, 24, 25, 25, 25 ],
                         "sampleB" : [15, 25, 28, 30, 32, 34, 35, 36, 37, 37, 37, 37]
+                      },
+                   "asv": {
+                        "sampleA" : [40, 70, 90, 100, 105, 110, 110, 110 ],
+                        "sampleB" : [45, 80, 100, 115, 120, 125, 128, 130, 132, 132, 132, 132]
                       }
                  }
     @warning: The taxa with name starting with unknown used as complete new name 'unknown'.
     """
-    sample_rarefaction = dict()
+    rng = np.random.default_rng( seed )
     biom = BiomIO.from_json( input_biom )
-    for current_rank in ranks:
-        sample_rarefaction[current_rank] = dict()
-    for sample in biom.get_samples_names():
-        taxa = dict()
+
+    # For each rank the index of the taxon of each observation (processed only once for all the samples)
+    taxon_idx = { current_rank: np.empty(len(biom.rows), dtype=np.int64) for current_rank in ranks }
+    known_taxa = { current_rank: dict() for current_rank in ranks }
+    for obs_idx, observation in enumerate(biom.rows):
+        taxonomy = list()
+        if taxonomy_key in observation["metadata"] :
+            if observation["metadata"][taxonomy_key] is not None:
+                if len(observation["metadata"][taxonomy_key]) > 0:
+                    taxonomy = biom.get_observation_taxonomy( observation["id"], taxonomy_key )
+        for idx, taxon in enumerate(taxonomy):
+            if taxon.lower().startswith("unknown"):
+                taxonomy[idx] = "unknown"
+        while len(taxonomy) <= max(ranks):
+            taxonomy.append("unknown")
         for current_rank in ranks:
-            sample_rarefaction[current_rank][sample] = list()
-            taxa[current_rank] = dict()
-        sample_count = biom.get_sample_count( sample )
-        expected_nb_iter = int(sample_count/interval)
-        for current_nb_iter in range(expected_nb_iter):
-            selected_observations = biom.random_obs_extract_by_sample(sample, interval)
-            for current_selected in selected_observations:
-                taxonomy = list()
-                if taxonomy_key in current_selected['observation']["metadata"] :
-                    if current_selected['observation']["metadata"][taxonomy_key] is not None:
-                        if len(current_selected['observation']["metadata"][taxonomy_key]) > 0:
-                            taxonomy = biom.get_observation_taxonomy( current_selected['observation']["id"], taxonomy_key )
-                for idx, taxon in enumerate(taxonomy):
-                    if taxon.lower().startswith("unknown"):
-                        taxonomy[idx] = "unknown"
-                while len(taxonomy) < max(ranks):
-                    taxonomy.append("unknown")
-                for current_rank in ranks:
-                    taxonomy_str = (';'.join(taxonomy[0:current_rank+1])).lower()
-                    taxa[current_rank][taxonomy_str] = True
-            for current_rank in ranks:
-                sample_rarefaction[current_rank][sample].append( str(len(taxa[current_rank])) )
-    return sample_rarefaction
+            taxonomy_str = (';'.join(taxonomy[0:current_rank+1])).lower()
+            taxon_idx[current_rank][obs_idx] = known_taxa[current_rank].setdefault( taxonomy_str, len(known_taxa[current_rank]) )
+    taxon_idx["asv"] = np.arange( len(biom.rows) )
 
-def rarefaction_asv( input_biom, asv_rank, sample_rarefaction, interval=10000 ):
-    """
-    @summary: Add rarefaction by ASVs by samples to rarefactions data.
-    @param input_biom: [str] Path to the biom file processed.
-    @param sample_rarefaction: [dict] Rarefaction data obtained with rarefaction() function.
-    @param interval: [int] Size of first sampling.
-    """
-    biom = BiomIO.from_json( input_biom )
-    sample_rarefaction[asv_rank] = dict()
+    # Rarefaction: the taxa of the ranks and the ASVs are evaluated on the same successive samplings
+    sample_rarefaction = { current_rank: dict() for current_rank in taxon_idx }
     for sample in biom.get_samples_names():
-        taxa = dict()
-        taxa[asv_rank] = dict()
-        sample_rarefaction[asv_rank][sample] = list()
-        sample_count = biom.get_sample_count( sample )
-        expected_nb_iter = int(sample_count/interval)
-
-        for current_nb_iter in range(expected_nb_iter):
-            selected_observations = biom.random_obs_extract_by_sample(sample, interval)
-            for current_selected in selected_observations:
-                cluster = current_selected['observation']["id"]
-                taxa[asv_rank][cluster] = True
-            sample_rarefaction[asv_rank][sample].append(str(len(taxa[asv_rank])))
+        for current_rank in taxon_idx:
+            sample_rarefaction[current_rank][sample] = list()
+        for cumulative_count in biom.subsample_sample_steps( sample, interval, rng ):
+            present_obs = cumulative_count > 0
+            for current_rank in taxon_idx:
+                nb_taxa = np.count_nonzero( np.bincount(taxon_idx[current_rank][present_obs]) )
+                sample_rarefaction[current_rank][sample].append( str(nb_taxa) )
     return sample_rarefaction
 
 def write_output( output_path, rarefaction_data, interval, joiner="\t" ):

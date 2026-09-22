@@ -27,7 +27,8 @@ import re
 import sys
 import time
 import json
-import random
+# import random
+import numpy as np
 
 class DenseData( list ):
     """
@@ -176,56 +177,57 @@ class DenseData( list ):
         """
         self[row_idx][col_idx] = value
 
-    def random_by_col( self, col_idx ):
-        """
-        @return: [int] The index of the selected row by random sampling in values of specified column.
-        @param col_idx: [int] The column where the random sampling is processed.
-        @todo test
-        """
-        elt_index = random.randint(1, self.get_col_sum(col_idx))
-        find = False
-        row_idx = 0
-        previous_elt = 0
-        while not find:
-            current_nb = previous_elt + self.nb_at( row_idx, col_idx )
-            if elt_index <= current_nb:
-                find = True
-            # Next row
-            previous_elt = current_nb
-            row_idx += 1
-        return( row_idx -1 )
+    # code mort après le remplacement des fonctions random_obs_by_sample et random_obs_extract_by_sample par subsample_sample et subsample_sample_steps 
+    # def random_by_col( self, col_idx ):
+    #     """
+    #     @return: [int] The index of the selected row by random sampling in values of specified column.
+    #     @param col_idx: [int] The column where the random sampling is processed.
+    #     @todo test
+    #     """
+    #     elt_index = random.randint(1, self.get_col_sum(col_idx))
+    #     find = False
+    #     row_idx = 0
+    #     previous_elt = 0
+    #     while not find:
+    #         current_nb = previous_elt + self.nb_at( row_idx, col_idx )
+    #         if elt_index <= current_nb:
+    #             find = True
+    #         # Next row
+    #         previous_elt = current_nb
+    #         row_idx += 1
+    #     return( row_idx -1 )
 
-    def random_extract_by_col( self, col_idx, nb_elt ):
-        """
-        @return: [list] The index(es) of the extracted row(s) by random sampling in values of specified column.
-        @param col_idx: [int] The column where the random sampling is processed.
-        @param nb_elt: [int] The number of extracted elements.
-        @todo test
-        """
-        selected_rows = dict()
-        nb_col_elt = self.get_col_sum(col_idx)
-        if nb_elt > nb_col_elt:
-            raise Exception("\n\n#ERROR : The number of element selected by random sampling is superior than the total number of elements.\n\n")
-        nb_selected = 0
-        while nb_selected < nb_elt:
-            elt_index = random.randint(1, nb_col_elt)
-            find = False
-            row_idx = 0
-            previous_elt = 0
-            while not find:
-                current_nb = previous_elt + self.nb_at( row_idx, col_idx )
-                if elt_index <= current_nb:
-                    find = True
-                # Next row
-                previous_elt = current_nb
-                row_idx += 1
-            self.subtract(row_idx-1, col_idx, 1)
-            nb_col_elt -= 1
-            nb_selected += 1
-            if row_idx-1 not in selected_rows:
-                selected_rows[row_idx-1] = 0
-            selected_rows[row_idx-1] += 1
-        return( selected_rows )
+#     def random_extract_by_col( self, col_idx, nb_elt ):
+#         """
+#         @return: [list] The index(es) of the extracted row(s) by random sampling in values of specified column.
+#         @param col_idx: [int] The column where the random sampling is processed.
+#         @param nb_elt: [int] The number of extracted elements.
+#         @todo test
+#         """
+#         selected_rows = dict()
+#         nb_col_elt = self.get_col_sum(col_idx)
+#         if nb_elt > nb_col_elt:
+#             raise Exception("\n\n#ERROR : The number of element selected by random sampling is superior than the total number of elements.\n\n")
+#         nb_selected = 0
+#         while nb_selected < nb_elt:
+#             elt_index = random.randint(1, nb_col_elt)
+#             find = False
+#             row_idx = 0
+#             previous_elt = 0
+#             while not find:
+#                 current_nb = previous_elt + self.nb_at( row_idx, col_idx )
+#                 if elt_index <= current_nb:
+#                     find = True
+#                 # Next row
+#                 previous_elt = current_nb
+#                 row_idx += 1
+#             self.subtract(row_idx-1, col_idx, 1)
+#             nb_col_elt -= 1
+#             nb_selected += 1
+#             if row_idx-1 not in selected_rows:
+#                 selected_rows[row_idx-1] = 0
+#             selected_rows[row_idx-1] += 1
+#         return( selected_rows )
 
     def get_row_array( self, row_idx ):
         """
@@ -473,54 +475,55 @@ class SparseData( dict ):
             if row_idx in self and col_idx in self[row_idx] :
                 del self[row_idx][col_idx]
 
-    def random_by_col( self, col_idx ):
-        """
-        @return: [int] The index of the selected row by random sampling in values of specified column.
-        @param col_idx: [int] The column where the random sampling is processed.
-        """
-        elt_index = random.randint(1, self.get_col_sum(col_idx))
-        find = False
-        row_idx = 0
-        previous_elt = 0
-        while not find:
-            current_nb = previous_elt + self.nb_at( row_idx, col_idx )
-            if elt_index <= current_nb:
-                find = True
-            # Next row
-            previous_elt = current_nb
-            row_idx += 1
-        return( row_idx -1 )
+    # code mort après le remplacement des fonctions random_obs_by_sample et random_obs_extract_by_sample par subsample_sample et subsample_sample_steps 
+    # def random_by_col( self, col_idx ):
+    #     """
+    #     @return: [int] The index of the selected row by random sampling in values of specified column.
+    #     @param col_idx: [int] The column where the random sampling is processed.
+    #     """
+    #     elt_index = random.randint(1, self.get_col_sum(col_idx))
+    #     find = False
+    #     row_idx = 0
+    #     previous_elt = 0
+    #     while not find:
+    #         current_nb = previous_elt + self.nb_at( row_idx, col_idx )
+    #         if elt_index <= current_nb:
+    #             find = True
+    #         # Next row
+    #         previous_elt = current_nb
+    #         row_idx += 1
+    #     return( row_idx -1 )
 
-    def random_extract_by_col( self, col_idx, nb_elt ):
-        """
-        @return: [list] The index(es) of the extracted row(s) by random sampling in values of specified column.
-        @param col_idx: [int] The column where the random sampling is processed.
-        @param nb_elt: [int] The number of extracted elements.
-        """
-        selected_rows = dict()
-        nb_col_elt = self.get_col_sum(col_idx)
-        if nb_elt > nb_col_elt:
-            raise Exception("\n\n#ERROR : The number of element selected by random sampling is superior than the total number of elements.\n\n")
-        nb_selected = 0
-        while nb_selected < nb_elt:
-            elt_index = random.randint(1, nb_col_elt)
-            find = False
-            row_idx = 0
-            previous_elt = 0
-            while not find:
-                current_nb = previous_elt + self.nb_at( row_idx, col_idx )
-                if elt_index <= current_nb:
-                    find = True
-                # Next row
-                previous_elt = current_nb
-                row_idx += 1
-            self.subtract(row_idx-1, col_idx, 1)
-            nb_col_elt -= 1
-            nb_selected += 1
-            if row_idx-1 not in selected_rows:
-                selected_rows[row_idx-1] = 0
-            selected_rows[row_idx-1] += 1
-        return( selected_rows )
+    # def random_extract_by_col( self, col_idx, nb_elt ):
+    #     """
+    #     @return: [list] The index(es) of the extracted row(s) by random sampling in values of specified column.
+    #     @param col_idx: [int] The column where the random sampling is processed.
+    #     @param nb_elt: [int] The number of extracted elements.
+    #     """
+    #     selected_rows = dict()
+    #     nb_col_elt = self.get_col_sum(col_idx)
+    #     if nb_elt > nb_col_elt:
+    #         raise Exception("\n\n#ERROR : The number of element selected by random sampling is superior than the total number of elements.\n\n")
+    #     nb_selected = 0
+    #     while nb_selected < nb_elt:
+    #         elt_index = random.randint(1, nb_col_elt)
+    #         find = False
+    #         row_idx = 0
+    #         previous_elt = 0
+    #         while not find:
+    #             current_nb = previous_elt + self.nb_at( row_idx, col_idx )
+    #             if elt_index <= current_nb:
+    #                 find = True
+    #             # Next row
+    #             previous_elt = current_nb
+    #             row_idx += 1
+    #         self.subtract(row_idx-1, col_idx, 1)
+    #         nb_col_elt -= 1
+    #         nb_selected += 1
+    #         if row_idx-1 not in selected_rows:
+    #             selected_rows[row_idx-1] = 0
+    #         selected_rows[row_idx-1] += 1
+    #     return( selected_rows )
 
     def add_row( self ):
         """
@@ -1010,23 +1013,55 @@ class Biom:
         for sample_idx in self.data.get_col_idx_by_row( observation_idx ):
             yield self.columns[sample_idx]
 
-    def random_obs_by_sample( self, sample_name ):
-        sample_idx = self.find_idx( "sample", sample_name )
-        return self.rows[self.data.random_by_col(sample_idx)]
+    # utilisation de fonctions numpy pour le tirage aléatoire d'observations dans un échantillon plus efficace que la fonction random_by_col (qui est en O(n) pour n le nombre d'observations dans l'échantillon)
+    # remplacement des fonctions random_obs_by_sample et random_obs_extract_by_sample par subsample_sample et subsample_sample_steps (et suppression des fonctions inutiles random_by_col et random_extract_by_col dans la classe SparseData et DenseData)
+    # def random_obs_by_sample( self, sample_name ):
+    #     sample_idx = self.find_idx( "sample", sample_name )
+    #     return self.rows[self.data.random_by_col(sample_idx)]
 
-    def random_obs_extract_by_sample( self, sample_name, nb_selected ):
+    # def random_obs_extract_by_sample( self, sample_name, nb_selected ):
+    #     """
+    #     @summary: Extract and returns random sampled observations.
+    #     @param sample_name: The sample where the observation are sampled.
+    #     @param nb_selected: The number of sampling round(s).
+    #     @return: [list] The list of extracted observations with the number of extraction for each.
+    #     """
+    #     sample_idx = self.find_idx( "sample", sample_name )
+    #     selected_rows = self.data.random_extract_by_col(sample_idx, nb_selected)
+    #     selected_obs = list()
+    #     for idx in list(selected_rows.keys()):
+    #         selected_obs.append({ 'observation':self.rows[idx], 'count': selected_rows[idx] })
+    #     return selected_obs
+    
+    def subsample_sample( self, sample_name, nb_selected, rng ):
         """
-        @summary: Extract and returns random sampled observations.
-        @param sample_name: The sample where the observation are sampled.
-        @param nb_selected: The number of sampling round(s).
-        @return: [list] The list of extracted observations with the number of extraction for each.
+        @summary: Random sampling without replacement of nb_selected sequences in one sample.
+                  The BIOM is not modified.
+        @param sample_name: [str] The sample where the sequences are sampled.
+        @param nb_selected: [int] The number of sampled sequences.
+        @param rng: [numpy.random.Generator] The random number generator.
+        @return: [numpy.ndarray] The sampled count for each observation (same order as the rows).
         """
-        sample_idx = self.find_idx( "sample", sample_name )
-        selected_rows = self.data.random_extract_by_col(sample_idx, nb_selected)
-        selected_obs = list()
-        for idx in list(selected_rows.keys()):
-            selected_obs.append({ 'observation':self.rows[idx], 'count': selected_rows[idx] })
-        return selected_obs
+        counts = np.array( self.get_sample_obs(sample_name), dtype=np.int64 )
+        return rng.multivariate_hypergeometric( counts, nb_selected )
+
+    def subsample_sample_steps( self, sample_name, interval, rng ):
+        """
+        @summary: Successive random samplings without replacement of 'interval' sequences in one sample.
+        @param sample_name: [str] The sample where the sequences are sampled.
+        @param interval: [int] The number of sequences sampled at each step.
+        @param rng: [numpy.random.Generator] The random number generator.
+        @return: [generator] For each step the cumulative sampled count for each observation
+                 (interval, 2*interval, ... sequences). The same array is updated in place at each
+                 step: the consumer must use it before asking the next step.
+        """
+        remaining = np.array( self.get_sample_obs(sample_name), dtype=np.int64 )
+        cumulative = np.zeros_like( remaining )
+        for step in range( int(remaining.sum() / interval) ):
+            drawn = rng.multivariate_hypergeometric( remaining, interval )
+            remaining -= drawn
+            cumulative += drawn
+            yield cumulative
 
     def get_sample_count( self, sample_name ):
         return self.data.get_col_sum( self.find_idx("sample", sample_name) )
