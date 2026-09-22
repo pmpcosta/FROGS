@@ -87,7 +87,7 @@
 					  samples_distrib[sample]['own_seq'],
 					])
 				}
-				$('#' + container_id).html( table("Sample information", ["Sample name", "Number of clusters", "Number of shared clusters", "Number of own clusters", "Total number of sequences", "Number of shared sequences", "Number of own sequences"], table_data) );
+				$('#' + container_id).html( table("Sample information", ["Sample name", "Number of clusters/ASVs", "Number of shared clusters/ASVs", "Number of own clusters/ASVs", "Total number of sequences", "Number of shared sequences", "Number of own sequences"], table_data) );
 				$('#' + container_id + ' table').prop( 'id', 'samples-table' );
 				$('#samples-table').bootstrapTable();
 			}
