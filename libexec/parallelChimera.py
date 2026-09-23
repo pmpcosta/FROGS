@@ -95,7 +95,7 @@ def write_summary( samples_names, sample_logs, log_remove_global, log_remove_spl
 
     FH_out.write( '##Metrics by sample\n' )
     # FH_out.write( "\t".join(['#Sample name', 'Kept nb', 'Kept abundance', 'Removed nb', 'Removed abundance', 'Abundance of the most abundant removed', 'Detected nb', 'Detected abundance', 'Abundance of the most abundant detected']) + "\n" )
-    FH_out.write( "\t".join(['#Sample name', "Number of kept clusters", "Abundance of kept clusters", "Number of chimeric removed clusters", "Abundance of chimeric removed clusters", "Abundance of the most abundant removed chimera"]) + "\n" )#, "Number of individual detected chimera", "Abundance of individual detected chimera", "Abundance of the most abundant individual detected chimera"]) + "\n" )
+    FH_out.write( "\t".join(['#Sample name', "Number of kept clusters/ASVs", "Abundance of kept clusters/ASVs", "Number of chimeric removed clusters/ASVs", "Abundance of chimeric removed clusters/ASVs", "Abundance of the most abundant removed chimera"]) + "\n" )#, "Number of individual detected chimera", "Abundance of individual detected chimera", "Abundance of the most abundant individual detected chimera"]) + "\n" )
     for sample in sorted(samples_names):
         sample_remove_results = "\t".join(map(str, [sample,
                                                     log_remove_spl[sample]['nb_kept'],
