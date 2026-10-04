@@ -9,7 +9,6 @@ __status__ = 'prod'
 import os
 import sys
 import argparse
-from pathlib import Path
 
 # Locate FROGS 'lib' (dev tree or deployed layout) then delegate every
 # directory resolution (PATH, PYTHONPATH, BIN/LIB/LIBR/THEME/APP) to frogsUtils.
@@ -122,8 +121,8 @@ if __name__ == "__main__":
         elif args.analysis_type == "FUNCTION":
             output_ipath_over = os.path.abspath(args.output_ipath_over)
             output_ipath_under = os.path.abspath(args.output_ipath_under)
-            svg_ipath_file_over  = str(Path(output_ipath_over).with_suffix(".svg"))
-            svg_ipath_file_under = str(Path(output_ipath_under).with_suffix(".svg"))
+            svg_ipath_file_over  = tmpFiles.add("ipath_over.svg")
+            svg_ipath_file_under = tmpFiles.add("ipath_under.svg")
 
             Rscript(abundance_data, dds, args.var_exp, args.mod1, args.mod2, args.padj, html, args.analysis_type, R_stderr, output_ipath_over, output_ipath_under, svg_ipath_file_over, svg_ipath_file_under).submit(args.log_file)
     
