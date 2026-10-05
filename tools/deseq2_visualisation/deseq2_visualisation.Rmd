@@ -384,10 +384,10 @@ svg_file_under <- params$svg_file_under
 ```{r doc_path, eval=run_ipath, echo=run_ipath, message=FALSE}
 # Import input files
 if(params$mod1 != "None") {
-     doc <- paste0("You chose to compare ", params$mod1, " with ", params$mod2, " reference. This implies that the over-abundants pathways (first image) and under-abundant pathways (second image) are involved in ", params$mod1, " condition.")
+     doc <- paste0("You chose to compare ", params$mod1, " with ", params$mod2, " reference. \nThis implies that the over-abundants pathways (first image) and under-abundant pathways (second image) are involved in ", params$mod1, " condition.")
      cat(doc)
 } else {
-     doc <- "The first image (green paths) represents the over-abundants involved pathways. The second image (red paths) represents the under-abundant pathways."
+     doc <- "The first image represents the over-abundants involved pathways. The second image represents the under-abundant pathways."
      cat(doc)
 }
 ```
@@ -395,7 +395,7 @@ if(params$mod1 != "None") {
 ```{asis, eval=run_ipath, echo=run_ipath}
 The darker the path, the higher the absolute log2 fold change (<=1, <=2, or >2).
 
-Use the two files **ipath_under.tsv** and **ipath_over.tsv** as input to visualise and explore metabolic pathways with the [iPath3 website](https://pathways.embl.de/).
+Use the two files **ipath_over.tsv** and **ipath_under.tsv** as input to visualise and explore metabolic pathways with the [iPath3 website](https://pathways.embl.de/).
 ```
 
 ```{r ipath3, eval=run_ipath, echo=run_ipath}
