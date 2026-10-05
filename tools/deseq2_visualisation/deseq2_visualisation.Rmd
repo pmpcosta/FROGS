@@ -271,7 +271,7 @@ DT_foldchange <- da.abundances_table %>% datatable(filter = "top",              
                                                  )
                                              )) %>% 
   formatSignif(columns = c("baseMean", "log2FoldChange", "lfcSE", "stat", "padj", "pvalue"), digits = 6) %>% 
-  formatStyle(columns = "log2FoldChange", color = DT::styleInterval(0, c(frogs_palette[2], frogs_palette[1])))
+  formatStyle(columns = "log2FoldChange", color = DT::styleInterval(0, c(frogs_palette[1], frogs_palette[2])))
 
 DT_foldchange
 ```
