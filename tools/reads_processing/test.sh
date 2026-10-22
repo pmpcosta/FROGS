@@ -10,11 +10,12 @@ else
     rm -r test/*
 fi
 
+# sampleA and B are true test, smallITS is a false test (ITS extract with diffenrent primers so)
 
 #Preprocess only
 echo "Preprocess only Illumina R1 and R2 with vsearch"
-./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz \
-                         --samples-names sample_A sample_B \
+./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz data/small1_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz data/small1_R2.fastq.gz \
+                         --samples-names sample_A sample_B smallITS \
                          --R1-size 251 --R2-size 251 \
                          --merge-software vsearch \
                          --min-amplicon-size 340 --max-amplicon-size 450 \
@@ -25,8 +26,8 @@ echo "Preprocess only Illumina R1 and R2 with vsearch"
 
 # Illumina R1 and R2 vsearch swarm
 echo "Illumina R1 and R2 with vsearch and swarm"
-./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz \
-                         --samples-names sample_A sample_B \
+./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz data/small1_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz data/small1_R2.fastq.gz \
+                         --samples-names sample_A sample_B smallITS\
                          --R1-size 251 --R2-size 251 \
                          --merge-software vsearch \
                          --min-amplicon-size 340 --max-amplicon-size 450 \
@@ -37,8 +38,8 @@ echo "Illumina R1 and R2 with vsearch and swarm"
 
 # Illumina R1 and R2 vsearch dada2
 echo "Illumina R1 and R2 with vsearch and dada2"
-./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz \
-                         --samples-names sample_A sample_B \
+./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz data/small1_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz data/small1_R2.fastq.gz \
+                         --samples-names sample_A sample_B smallITS\
                          --R1-size 251 --R2-size 251 \
                          --merge-software vsearch \
                          --min-amplicon-size 340 --max-amplicon-size 450 \
@@ -46,6 +47,8 @@ echo "Illumina R1 and R2 with vsearch and dada2"
                          --process dada2 \
                          --output-fasta test/derep_illumina_dada2_R1R2.fasta --output-biom test/illumina_dada2_R1R2.biom --html test/summary_illumina_dada2_R1R2.html \
                          --log-file test/log_illumina_dada2_R1R2.txt
+
+
 
 # Illumina R1 and R2 with PEAR swarm
 `# echo "Illumina R1 and R2 with PEAR and swarm"
@@ -61,8 +64,8 @@ echo "Illumina R1 and R2 with vsearch and dada2"
 `
 # Illumina R1 and R2 with flash swarm
 echo "Illumina R1 and R2 with flash and swarm"
-./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz \
-                         --samples-names sample_A sample_B \
+./reads_processing.py illumina --input-R1 data/sampleA_R1.fastq.gz data/sampleB_R1.fastq.gz data/small1_R1.fastq.gz --input-R2 data/sampleA_R2.fastq.gz data/sampleB_R2.fastq.gz data/small1_R2.fastq.gz \
+                         --samples-names sample_A sample_B smallITS \
                          --R1-size 251 --R2-size 251 \
                          --merge-software flash \
                          --expected-amplicon-size 410 \
@@ -74,7 +77,7 @@ echo "Illumina R1 and R2 with flash and swarm"
 
 # Illumina tar R1 and R2, keep unmerged swarm
 echo "Illumina tar R1 and R2, keep unmerged"
-tar -zcf test/samples.tar.gz -C data sampleA_R1.fastq.gz sampleA_R2.fastq.gz sampleB_R1.fastq.gz sampleB_R2.fastq.gz
+tar -zcf test/samples.tar.gz -C data sampleA_R1.fastq.gz sampleB_R1.fastq.gz small1_R1.fastq.gz sampleA_R2.fastq.gz sampleB_R2.fastq.gz small1_R2.fastq.gz
 ./reads_processing.py illumina --input-archive test/samples.tar.gz \
                          --R1-size 251 --R2-size 251 --keep-unmerged \
                          --min-amplicon-size 340 --max-amplicon-size 450 \
@@ -87,7 +90,7 @@ rm test/samples.tar.gz
 
 # Illumina tar R1 and R2, keep unmerged dada2
 echo "Illumina tar R1 and R2, keep unmerged"
-tar -zcf test/samples.tar.gz -C data sampleA_R1.fastq.gz sampleA_R2.fastq.gz sampleB_R1.fastq.gz sampleB_R2.fastq.gz
+tar -zcf test/samples.tar.gz -C data sampleA_R1.fastq.gz sampleB_R1.fastq.gz small1_R1.fastq.gz sampleA_R2.fastq.gz sampleB_R2.fastq.gz small1_R2.fastq.gz
 ./reads_processing.py illumina --input-archive test/samples.tar.gz \
                          --R1-size 251 --R2-size 251 --keep-unmerged \
                          --min-amplicon-size 340 --max-amplicon-size 450 \

@@ -4,7 +4,7 @@ author = 'Olivier Rué'
 copyright = 'Copyright (C) 2023 INRAE'
 license = 'GNU General Public License'
 email = 'frogs-support@inrae.fr'
-version = '1.0.1'
+version = '1.1.0'
 status = 'prod'
 
 ############## IMPORT
@@ -13,8 +13,8 @@ library(optparse)
 
 ############## OPTPARSE
 option_list = list(
-  make_option(c("--R1Files"), type="character", default=NULL, help="List of R1 files to be process"),
-  make_option(c("--R2Files"), type="character", default=NULL, help="List of R2 files to be process"),
+  make_option(c("--R1FilesList"), type="character", default=NULL, help="File containing the paths of the R1 FASTQ files to be processed (one path per line)"),
+  make_option(c("--R2FilesList"), type="character", default=NULL, help="File containing the paths of the R2 FASTQ files to be processed (one path per line)"),
   make_option(c("--pseudopooling"), action="store_true", default=FALSE, help="Perform pseudo-pooling to reduce inconvenients of independent sample processing"),
   make_option(c("--pooling"), action="store_true", default=FALSE, help="Perform pooling accross all samples to reduce inconvenients of independent sample processing"),
   make_option(c("--sequencer"), type="character", default="illumina", help=""),
@@ -41,12 +41,19 @@ if (opt$version){
 }
 
 ########## check options
-if (is.null(opt$R1Files)){
+if (is.null(opt$R1FilesList)){
   print_help(opt_parser)
-  stop("You need to provide the list of R1 FASTQ files to be denoised with the --R1Files parameter\n", call.=FALSE)
+  stop("You need to provide the file listing the R1 FASTQ files to be denoised with the --R1FilesList parameter\n", call.=FALSE)
 }
 
 ########## Functions
+# Read a file containing one path per line (empty lines are ignored)
+readFileList <- function(list_file) {
+  if (!file.exists(list_file)) stop(paste0("The file ", list_file, " does not exist\n"), call.=FALSE)
+  paths <- readLines(list_file)
+  paths[nzchar(trimws(paths))]
+}
+
 getDerep <- function(object, ...) {
   if(is(object, "derep")) { object }
   else if(is.list.of(object, "derep")) { object }
@@ -221,11 +228,11 @@ if (opt$debug){
 library(dada2)
 
 # store R1 files
-fnFs <- strsplit(opt$R1Files, ",")[[1]]
+fnFs <- readFileList(opt$R1FilesList)
 if (opt$debug) saveRDS(fnFs,file.path(opt$outputDir,"fnFs.rds"))
 # store R2 files
-if(!is.null(opt$R2Files)){
-	fnRs <- strsplit(opt$R2Files, ",")[[1]]
+if(!is.null(opt$R2FilesList)){
+	fnRs <- readFileList(opt$R2FilesList)
 	if (opt$debug) saveRDS(fnRs,file.path(opt$outputDir,"fnRs.rds"))
 }
 
@@ -242,7 +249,7 @@ if(opt$sequencer == "illumina"){
 }else if(opt$sequencer == "longreads"){
 	errF <- learnErrors(fnFs, errorEstimationFunction=PacBioErrfun, BAND_SIZE=32, multithread=opt$threads)
 }
-if(!is.null(opt$R2Files)){
+if(!is.null(opt$R2FilesList)){
 	if(opt$sequencer == "illumina"){
 		errR <- learnErrors(fnRs, errorEstimationFunction=loessErrfun, multithread=opt$threads)
 	}else if(opt$sequencer == "longreads"){
@@ -254,24 +261,24 @@ if(!is.null(opt$R2Files)){
 ### Dereplicate 
 derepFs <- derepFastq(fnFs, verbose = FALSE)
 #names(derepFs) <- sample.names
-if(!is.null(opt$R2Files)){
+if(!is.null(opt$R2FilesList)){
 	derepRs <- derepFastq(fnRs, verbose = FALSE)
 }
 
 ### Sample Inference
 if(opt$pseudopooling){
 	dadaFs <- dada(derepFs, err=errF, multithread=opt$threads, pool="pseudo")
-	if(!is.null(opt$R2Files)){
+	if(!is.null(opt$R2FilesList)){
 		dadaRs <- dada(derepRs, err=errR, multithread=opt$threads, pool="pseudo")
 	}
 }else if(opt$pooling){
 	dadaFs <- dada(derepFs, err=errF, multithread=opt$threads, pool=TRUE)
-	if(!is.null(opt$R2Files)){
+	if(!is.null(opt$R2FilesList)){
 		dadaRs <- dada(derepRs, err=errR, multithread=opt$threads, pool=TRUE)
 	}
 }else{
 	dadaFs <- dada(derepFs, err=errF, multithread=opt$threads)
-	if(!is.null(opt$R2Files)){
+	if(!is.null(opt$R2FilesList)){
 		dadaRs <- dada(derepRs, err=errR, multithread=opt$threads)
 	}
 }
@@ -279,13 +286,13 @@ if(opt$pseudopooling){
 if (opt$debug){
     saveRDS(derepFs, file.path(opt$outputDir,"derepFs.rds"))
     saveRDS(dadaFs, file.path(opt$outputDir,"dadaFs.rds"))
-    if(!is.null(opt$R2Files)){
+    if(!is.null(opt$R2FilesList)){
 		saveRDS(derepRs, file.path(opt$outputDir,"derepRs.rds"))
 		saveRDS(dadaRs, file.path(opt$outputDir,"dadaRs.rds"))
 	}
 }
 
-if(!is.null(opt$R2Files)){
+if(!is.null(opt$R2FilesList)){
 	write2FastqFromDada(sample.names, dadaFs, derepFs, dadaRs, derepRs, path=opt$outputDir)
 }else{
 	write1FastqFromDada(sample.names, dadaFs, derepFs, path=opt$outputDir)

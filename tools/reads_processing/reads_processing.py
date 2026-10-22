@@ -163,10 +163,12 @@ class Dada2Core(Cmd):
     @summary: Launch R script dada2_process.R to obtain denoised R1 and R2 FASTQ files from R1 and R2 FASTQ files
     @see: https://benjjneb.github.io/dada2/index.html
     """
-    def __init__(self, r1_files, r2_files, output_dir, output_filenames, stderr, param ):
+    def __init__(self, r1_files, r2_files, r1_list_file, r2_list_file, output_dir, output_filenames, stderr, param ):
         """
-        @param r1_files: [str] Path to input R1 files
-        @param r2_files: [str] Path to input R2 files
+        @param r1_files: [list] Paths to input R1 files
+        @param r2_files: [list] Paths to input R2 files (None if data are already contiged)
+        @param r1_list_file: [str] Path to the file written with the R1 paths (one per line), given to dada2_process.R
+        @param r2_list_file: [str] Path to the file written with the R2 paths (one per line), given to dada2_process.R
         @param output_dir: [str] Path to write output files
         @param output_filenames: [str] File containing coma separated list of R1 and R2 output files
         @param stderr: [str] Path to stderr output file
@@ -180,17 +182,22 @@ class Dada2Core(Cmd):
             opts = " --pooling "
         if args.debug:
             opts += " --debug"
+        # Paths are written in files to avoid too long command lines
+        with open(r1_list_file, "w") as FH_list:
+            FH_list.write("\n".join(os.path.abspath(path) for path in r1_files) + "\n")
         if r2_files:
+            with open(r2_list_file, "w") as FH_list:
+                FH_list.write("\n".join(os.path.abspath(path) for path in r2_files) + "\n")
             Cmd.__init__( self,
                       'dada2_process.R',
                       'Write denoised FASTQ files from cutadapted and cleaned FASTQ files',
-                      ' --R1Files ' + ",".join(r1_files) + ' --R2Files ' + ",".join(r2_files) + opts + ' --outputDir ' + output_dir + ' --fileNames ' + output_filenames + ' --sequencer ' + param.sequencer + ' --threads ' + str(param.nb_cpus) + ' 2> ' + stderr,
+                      ' --R1FilesList ' + r1_list_file + ' --R2FilesList ' + r2_list_file + opts + ' --outputDir ' + output_dir + ' --fileNames ' + output_filenames + ' --sequencer ' + param.sequencer + ' --threads ' + str(param.nb_cpus) + ' 2> ' + stderr,
                       '--version')
         else:
             Cmd.__init__( self,
                       'dada2_process.R',
                       'Write denoised FASTQ files from cutadapted and cleaned FASTQ files',
-                      ' --R1Files ' + ",".join(r1_files) + opts + ' --outputDir ' + output_dir + ' --fileNames ' + output_filenames + ' --sequencer ' + param.sequencer + ' --threads ' + str(param.nb_cpus) + ' 2> ' + stderr,
+                      ' --R1FilesList ' + r1_list_file + opts + ' --outputDir ' + output_dir + ' --fileNames ' + output_filenames + ' --sequencer ' + param.sequencer + ' --threads ' + str(param.nb_cpus) + ' 2> ' + stderr,
                       '--version')
                        
     def get_version(self):
@@ -1965,6 +1972,8 @@ def process( args ):
             ## DADA2Core
             R_stderr = tmp_files.add("dada2.stderr")
             tmp_output_filenames = tmp_files.add("tmp_output_filenames")
+            R1_list_file = tmp_files.add("dada2_R1_files_list.txt")
+            R2_list_file = tmp_files.add("dada2_R2_files_list.txt")
             Logger.static_write(args.log_file, '##Sample\nAll\n##Commands\n')
             R1_files = [os.path.abspath(file) for file in R1_files]
             R2_files = [os.path.abspath(file) for file in R2_files]
@@ -1985,9 +1994,9 @@ def process( args ):
             if len(R1_cutadapted_files_notempty) != 0:
                 try:
                     if not args.already_contiged:
-                        Dada2Core(R1_cutadapted_files_notempty, R2_cutadapted_files_notempty, output_dir, tmp_output_filenames, R_stderr, args).submit(args.log_file)
+                        Dada2Core(R1_cutadapted_files_notempty, R2_cutadapted_files_notempty, R1_list_file, R2_list_file, output_dir, tmp_output_filenames, R_stderr, args).submit(args.log_file)
                     else:
-                        Dada2Core(R1_cutadapted_files_notempty, None, output_dir, tmp_output_filenames, R_stderr, args).submit(args.log_file)
+                        Dada2Core(R1_cutadapted_files_notempty, None, R1_list_file, R2_list_file, output_dir, tmp_output_filenames, R_stderr, args).submit(args.log_file)
                 except subprocess.CalledProcessError as e:
                     f = open(R_stderr,"r")
                     print(f.read())
