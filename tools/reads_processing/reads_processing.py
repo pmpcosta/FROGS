@@ -215,14 +215,12 @@ class Pear(Cmd):
         @param param: [Namespace] The 'param.min_amplicon_size', 'param.max_amplicon_size', 'param.R1_size', 'param.R2_size'
         """
         min_overlap=max(param.R1_size+param.R2_size-param.max_amplicon_size, 10)
-        max_assembly_length=min(param.max_amplicon_size, param.R1_size + param.R2_size -10)
-        min_assembly_length=param.min_amplicon_size
 
         Cmd.__init__(self,
             'pear',
             'join overlapping paired reads',
              ' --forward-fastq ' + in_R1 + ' --reverse-fastq ' + in_R2 +' --output ' + out_prefix \
-             + ' --min-overlap ' + str(min_overlap) + ' --max-assembly-length ' + str(max_assembly_length) + ' --min-assembly-length ' + str(min_assembly_length) \
+             + ' --min-overlap ' + str(min_overlap) + ' --max-assembly-length 0 --min-assembly-length 0' \
              + ' --keep-original 2> ' + pear_stderr + ' &> ' + pear_log,
              ' --version')
 

@@ -44,7 +44,8 @@ echo "Illumina R1 and R2 with vsearch and dada2"
                          --min-amplicon-size 340 --max-amplicon-size 450 \
                          --five-prim-primer "CCGTCAATTC" --three-prim-primer "CCGCNGCTGCT" \
                          --process dada2 \
-                         --output-fasta test/derep_illumina_dada2_R1R2.fasta --output-biom test/illumina_dada2_R1R2.biom --html test/summary_illumina_dada2_R1R2.html --log-file test/log_illumina_dada2_R1R2.txt
+                         --output-fasta test/derep_illumina_dada2_R1R2.fasta --output-biom test/illumina_dada2_R1R2.biom --html test/summary_illumina_dada2_R1R2.html \
+                         --log-file test/log_illumina_dada2_R1R2.txt
 
 # Illumina R1 and R2 with PEAR swarm
 `# echo "Illumina R1 and R2 with PEAR and swarm"
@@ -79,7 +80,8 @@ tar -zcf test/samples.tar.gz -C data sampleA_R1.fastq.gz sampleA_R2.fastq.gz sam
                          --min-amplicon-size 340 --max-amplicon-size 450 \
                          --process swarm \
                          --five-prim-primer "CCGTCAATTC" --three-prim-primer "CCGCNGCTGCT" \
-                         --output-fasta test/derep_illumina_TAR_R1R2_keepUnmerged.fasta --output-biom test/count_illumina_TAR_R1R2_keepUnmerged.biom  --output-compo test/log_illumina_TAR_R1R2_keepUnmerged_swarm_compo.tsv \
+                         --output-fasta test/derep_illumina_TAR_R1R2_keepUnmerged.fasta --output-biom test/count_illumina_TAR_R1R2_keepUnmerged.biom  \
+                         --output-compo test/illumina_TAR_R1R2_keepUnmerged_swarm_compo.tsv \
                          --html test/summary_illumina_TAR_R1R2_keepUnmerged.html --log-file test/log_illumina_TAR_R1R2_keepUnmerged.txt
 rm test/samples.tar.gz
 
