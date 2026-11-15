@@ -8,6 +8,7 @@ then
     mkdir test
 fi
 
+# 16S by default else precise --ref-dir and --input-marker-table
 ./frogsfunc_placeseqs.py \
     --input-fasta data/frogsfunc.fasta \
     --input-biom data/frogsfunc.biom \
@@ -20,4 +21,4 @@ fi
     --closests-ref test/25-frogsfunc_placeseqs_closests_ref_sequences.txt \
     --output-marker-copy test/25-frogsfunc_marker_copy_per_asv.tsv \
     --html test/25-frogsfunc_placeseqs_summary.html \
-    --log-file test/25-frogsfunc_placeseqs.log --debug
+    --log-file test/25-frogsfunc_placeseqs.log
