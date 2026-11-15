@@ -2089,9 +2089,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser( description='Pre-process reads and denoise or cluster them.' )
     parser.add_argument('--version', action='version', version=__version__ )
     subparsers = parser.add_subparsers()
-    parser_illumina = subparsers.add_parser( 'illumina', help='Illumina sequencers.', usage='''
+    parser_shortreads = subparsers.add_parser( 'shortreads', help='Short-read sequencers : Illumina or Aviti.', usage='''
   For samples archive:
-    reads_processing.py illumina
+    reads_processing.py shortreads
       [--nb-cpus NB_CPUS] [--debug] [--version]
       --input-archive ARCHIVE_FILE
         # if single-end ou already-contiged
@@ -2104,7 +2104,7 @@ if __name__ == "__main__":
       # filter
       --min-amplicon-size MIN_AMPLICON_SIZE --max-amplicon-size MAX_AMPLICON_SIZE
       # clustering or denoising
-      [--process {swarm, dada2, preprocess-only}]
+      [--process {preprocess-only, swarm, dada2}]
         # if swarm
         [--pre-clustering] [--distance DISTANCE] [--fastidious] 
         # if dada2
@@ -2117,7 +2117,7 @@ if __name__ == "__main__":
 
       
   For samples files:
-      reads_processing.py illumina
+      reads_processing.py shortreads
       [--nb-cpus NB_CPUS] [--debug] [--version]
       --input-R1 R1_FILE [R1_FILE ...]
       --samples-names SAMPLE_NAME [SAMPLE_NAME ...]
@@ -2131,10 +2131,10 @@ if __name__ == "__main__":
       --without-primers | --five-prim-primer FIVE_PRIM_PRIMER --three-prim-primer THREE_PRIM_PRIMER [--mismatch-rate RATE ]
       # filter
       --min-amplicon-size MIN_AMPLICON_SIZE --max-amplicon-size MAX_AMPLICON_SIZE
-      # clustering or denoising
-      [--process {swarm, dada2, preprocess-only}]
+      # preprocess-only, clustering or denoising
+      [--process {preprocess-only, swarm, dada2}]
         # if swarm
-        [--pre-clustering] [--distance DISTANCE] [--fastidious] 
+        [--distance DISTANCE] [[--fastidious] | [--pre-clustering]]
         # if dada2
         [--sample-inference {pseudo-pooling, independent, pooling}]
       # outputs
@@ -2144,54 +2144,54 @@ if __name__ == "__main__":
       [--html SUMMARY_FILE] [--log-file LOG_FILE]
 ''')
     #     Illumina parameters
-    parser_illumina.add_argument('--nb-cpus', type=int, default=1, help="The maximum number of CPUs used. [Default: %(default)s]" )
-    parser_illumina.add_argument('--debug', default=False, action='store_true', help="Keep temporary files to debug program. [Default: %(default)s]" )
+    parser_shortreads.add_argument('--nb-cpus', type=int, default=1, help="The maximum number of CPUs used. [Default: %(default)s]" )
+    parser_shortreads.add_argument('--debug', default=False, action='store_true', help="Keep temporary files to debug program. [Default: %(default)s]" )
         # input description
-    parser_illumina.add_argument('--R1-size', type=int, help='The read1 size.' )
-    parser_illumina.add_argument('--R2-size', type=int, help='The read2 size.' )
+    parser_shortreads.add_argument('--R1-size', type=int, help='The read1 size.' )
+    parser_shortreads.add_argument('--R2-size', type=int, help='The read2 size.' )
         # merging process
-    parser_illumina.add_argument('--already-contiged', action='store_true', default=False, help='The archive contains 1 file by sample : Reads 1 and Reads 2 are already contiged by pair. [Default: %(default)s]' )
-    parser_illumina.add_argument('--merge-software', default="vsearch", choices=["vsearch","flash","pear"], help='Software used to merge paired reads' )
-    parser_illumina.add_argument('--quality-scale', type=str, default="33", choices=["33", "64"], help='The phred base quality scale, either 33 or 64 if using Vsearch as read pair merge software [Default: %(default)s]' )
-    parser_illumina.add_argument('--expected-amplicon-size', type=int, help='The expected size for the majority of the amplicons (with primers), if using Flash as read pair merge software.' )
-    parser_illumina.add_argument('--keep-unmerged', default=False, action='store_true', help='In case of uncontiged paired reads, keep unmerged, and artificially combined them with 100 Ns. [Default: %(default)s]' )
+    parser_shortreads.add_argument('--already-contiged', action='store_true', default=False, help='The archive contains 1 file by sample : Reads 1 and Reads 2 are already contiged by pair. [Default: %(default)s]' )
+    parser_shortreads.add_argument('--merge-software', default="vsearch", choices=["vsearch","flash","pear"], help='Software used to merge paired reads' )
+    parser_shortreads.add_argument('--quality-scale', type=str, default="33", choices=["33", "64"], help='The phred base quality scale, either 33 or 64 if using Vsearch as read pair merge software [Default: %(default)s]' )
+    parser_shortreads.add_argument('--expected-amplicon-size', type=int, help='The expected size for the majority of the amplicons (with primers), if using Flash as read pair merge software.' )
+    parser_shortreads.add_argument('--keep-unmerged', default=False, action='store_true', help='In case of uncontiged paired reads, keep unmerged, and artificially combined them with 100 Ns. [Default: %(default)s]' )
         # primers filtering
-    parser_illumina.add_argument('--five-prim-primer', type=str, help="The 5' primer sequence (wildcards are accepted)." )
-    parser_illumina.add_argument('--three-prim-primer', type=str, help="The 3' primer sequence (wildcards are accepted)." )
-    parser_illumina.add_argument('--without-primers', action='store_true', default=False, help="Use this option when you use custom sequencing primers and these primers are the PCR primers. In this case the reads do not contain the PCR primers. [Default: %(default)s]" )
-    parser_illumina.add_argument('--mismatch-rate', type=float, default=0.1, help='Maximum mismatch rate in overlap region. [Default: %(default)s; must be expressed as decimal, between 0 and 1]' )
+    parser_shortreads.add_argument('--five-prim-primer', type=str, help="The 5' primer sequence (wildcards are accepted)." )
+    parser_shortreads.add_argument('--three-prim-primer', type=str, help="The 3' primer sequence (wildcards are accepted)." )
+    parser_shortreads.add_argument('--without-primers', action='store_true', default=False, help="Use this option when you use custom sequencing primers and these primers are the PCR primers. In this case the reads do not contain the PCR primers. [Default: %(default)s]" )
+    parser_shortreads.add_argument('--mismatch-rate', type=float, default=0.1, help='Maximum mismatch rate in overlap region. [Default: %(default)s; must be expressed as decimal, between 0 and 1]' )
         # filters
-    parser_illumina.add_argument('--min-amplicon-size', type=int, required=True, help='The minimum size for the amplicons (with primers).' )
-    parser_illumina.add_argument('--max-amplicon-size', type=int, required=True, help='The maximum size for the amplicons (with primers).' )
+    parser_shortreads.add_argument('--min-amplicon-size', type=int, required=True, help='The minimum size for the amplicons (with primers).' )
+    parser_shortreads.add_argument('--max-amplicon-size', type=int, required=True, help='The maximum size for the amplicons (with primers).' )
         # clustering or denoising
-    group_clustering_or_denoising = parser_illumina.add_argument_group( 'Clustering or Denoising option' )
-    group_clustering_or_denoising.add_argument('--process', default="swarm", choices=["swarm","dada2","preprocess-only"], help='Choose between performing only dereplication and using swarm or dada2 to build ASVs [Default: %(default)s]' )
+    group_clustering_or_denoising = parser_shortreads.add_argument_group( 'Preprocess only, Clustering or Denoising option' )
+    group_clustering_or_denoising.add_argument('--process', default="swarm", choices=["preprocess-only", "swarm","dada2"], help='Choose between performing only dereplication and using swarm or dada2 to build ASVs [Default: %(default)s]' )
             # swarm
-    group_clustering = parser_illumina.add_argument_group( 'Clustering options' )
-    group_clustering.add_argument('--pre-clustering', default=False, action='store_true',  help="denoise data by clustering read with distance=1 before perform real clustering. It is mutually exclusive with --fastidious. [Default: %(default)s]" )
+    group_clustering = parser_shortreads.add_argument_group( 'Clustering options' )
     group_clustering.add_argument('--distance', type=int, default=1, help="Maximum distance between sequences in each aggregation step. RECOMMENDED : d=1 in combination with --fastidious option [Default: %(default)s]" )
+    group_clustering.add_argument('--pre-clustering', default=False, action='store_true',  help="denoise data by clustering read with distance=1 before perform real clustering. It is mutually exclusive with --fastidious. [Default: %(default)s]" )
     group_clustering.add_argument('--fastidious', default=False, action='store_true',  help="use the fastidious option of swarm to refine cluster. RECOMMENDED in combination with a distance equal to 1 (-d). it is only usable with d=1 and mutually exclusive with --pre-clustering. [Default: %(default)s]" )
-    group_clustering_output = parser_illumina.add_argument_group( 'Clustering output' )
+    group_clustering_output = parser_shortreads.add_argument_group( 'Clustering output' )
     group_clustering_output.add_argument('--output-compo', default='clustering_swarms_composition.tsv', help='This output file will contain the composition of each cluster (format: TSV). One Line is a cluster ; each column is a sequence ID. [Default: %(default)s]')
             # dada2
-    group_denoising = parser_illumina.add_argument_group( 'Denoising options' )
+    group_denoising = parser_shortreads.add_argument_group( 'Denoising options' )
     group_denoising.add_argument('--sample-inference', default="pseudo-pooling", choices=["pseudo-pooling", "independent", "pooling"],  help="Independent, pseudo-pooling of full pooling for dada2 samples processing. [Default: %(default)s]" )
     #     Illumina inputs
-    group_illumina_input = parser_illumina.add_argument_group( 'Inputs' )
+    group_illumina_input = parser_shortreads.add_argument_group( 'Inputs' )
     group_illumina_input.add_argument('--samples-names', type=spl_name_type, nargs='+', default=None, help='The sample name for each R1/R2-files.' )
     group_illumina_input.add_argument('--input-archive', default=None, help='The tar file containing R1 file and R2 file for each sample.sample_name will be the fastq prefix string until the first dot.' )
     group_illumina_input.add_argument('--input-R1', required=None, nargs='+', help='The R1 sequence file for each sample (format: fastq).' )
     group_illumina_input.add_argument('--input-R2', required=None, nargs='+', help='The R2 sequence file for each sample (format: fastq).' )
     group_illumina_input.set_defaults( sequencer='illumina' )
     #     Illumina outputs
-    group_illumina_output = parser_illumina.add_argument_group( 'Outputs' )
+    group_illumina_output = parser_shortreads.add_argument_group( 'Outputs' )
     group_illumina_output.add_argument('--output-biom', default='reads_processing_abundance.biom', help='This output file will contain the abundance by sample for each cluster or ASV (format: BIOM). [Default: %(default)s]')
     group_illumina_output.add_argument('--output-fasta', default='sequences.fasta', help='This output file will contain the sequence for each cluster or ASV (format: FASTA). [Default: %(default)s]')
     group_illumina_output.add_argument('--html', default='reads_processing.html', help='The HTML file containing the graphs. [Default: %(default)s]')
     group_illumina_output.add_argument('--log-file', default=sys.stdout, help='This output file will contain several information on executed commands.')
 
 
-    parser_longreads = subparsers.add_parser( 'longreads', help='longreads sequencers (dada2 process is however not compatible with ONT data)', usage='''
+    parser_longreads = subparsers.add_parser( 'longreads', help='Long-reads sequencers (dada2 process is however not compatible with ONT data)', usage='''
     reads_processing.py longreads
     --input-archive ARCHIVE_FILE | --input-R1 R1_FILE [R1_FILE ...]
     --min-amplicon-size MIN_AMPLICON_SIZE
@@ -2276,6 +2276,9 @@ if __name__ == "__main__":
 
 
     # Parse parameters
+    if len(sys.argv) == 1:
+        parser.print_help()
+        sys.exit(1)
     args = parser.parse_args()
     prevent_shell_injections(args)
     
