@@ -1,6 +1,6 @@
 #!/bin/bash
 # to activate dependencies
-# conda activate frogs@5.1.0
+# conda activate frogs@5.2.0
 
 # Create output folder
 if [ ! -d "test" ]

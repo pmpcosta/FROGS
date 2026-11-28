@@ -1,7 +1,7 @@
 #!/bin/bash
 out_dir=$1
 
-# conda activate frogsstat@XX
+# conda activate frogs_stat@XX
 
 
 # Check parameters

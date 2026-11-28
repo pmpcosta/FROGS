@@ -2,7 +2,7 @@
 nb_cpus=$1
 out_dir=$2
 
-# conda activate frogs@XX
+# conda activate frogs_func@XX
 # export PATH=~/workspace/FROGS_dev/app:$PATH
 
 

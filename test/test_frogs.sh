@@ -5,8 +5,7 @@ out_dir=$3
 
 # nb_cpu=4
 # java_mem=2
-# out_dir=res_5.1.0
-# out_dir=res_5.1_dep_update
+# out_dir=res_5.2.0
 
 # conda activate frogs@XX
 # export PATH=~/workspace/FROGS_dev/app:$PATH
