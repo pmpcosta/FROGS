@@ -2,9 +2,7 @@
 
 ### Design
 - new logos in HTML reports
-- new graphic charter
-- replace Highcharts with Echarts
-- modernize the JavaScript libraries used to build HTML reports
+- new graphic charter and HTML reports design
 
 ### Tools//options renammed
 * denoising becomes reads_processing
