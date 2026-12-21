@@ -138,7 +138,7 @@ if __name__ == "__main__":
     biomfile=os.path.abspath(args.input_biom)
     samplefile=os.path.abspath(args.sample_metadata_tsv)
 
-    biom = BiomIO.from_json(biomfile)
+    biom = BiomIO.from_json(biomfile, exclude_metadata=("blast_affiliations",))
     # biom file need to be standardize
     to_standardize = False
     if not biom.has_metadata("taxonomy") :
@@ -155,6 +155,7 @@ if __name__ == "__main__":
 
     # Control sample name list
     biom_sample_list = set([name for name in biom.get_samples_names()])
+    del biom
     sample_metadata_spec = sample_metadata_list.difference(biom_sample_list) 
     sample_biom_spec = biom_sample_list.difference(sample_metadata_list)
     if len(sample_biom_spec) > 0 :
@@ -178,13 +179,15 @@ if __name__ == "__main__":
         rmd_stderr = tmpFiles.add("rmarkdown.stderr")
 
         # Control taxon rank number
-        biom = BiomIO.from_json(biomfile)
+        biom = BiomIO.from_json(biomfile, exclude_metadata=("blast_affiliations",))
         for observation in biom.get_observations():
             taxonomy = observation['metadata']['taxonomy']
             if taxonomy != None:
                 break
+        obs_id = observation['id']
+        del biom
         if len(taxonomy) != len(args.ranks):
-            raise_exception(Exception('\n\n#ERROR : you declare that taxonomies are defined on ' + str(len(args.ranks)) + ' ranks but your biom file contains taxonomy defined on ' + str(len(taxonomy)) + ', at least for ' + observation['id'] + '\n\n'))
+            raise_exception(Exception('\n\n#ERROR : you declare that taxonomies are defined on ' + str(len(args.ranks)) + ' ranks but your biom file contains taxonomy defined on ' + str(len(taxonomy)) + ', at least for ' + obs_id + '\n\n'))
 
         Rscript(biomfile, samplefile, treefile, html, str(args.normalisation).upper(), phyloseq, ranks, rmd_stderr).submit(args.log_file)
     finally :

@@ -76,7 +76,7 @@ class Rarefaction(Cmd):
         """
         counts = list()
         # Get the number of sequences by sample
-        biom = BiomIO.from_json( self.in_biom )
+        biom = BiomIO.from_json( self.in_biom, exclude_metadata=("blast_affiliations",) )
         for sample_name in biom.get_samples_names():
             counts.append( biom.get_sample_count(sample_name) )
         del biom
@@ -253,7 +253,7 @@ def write_summary( summary_file, input_biom, tree_count_file, tree_ids_file, rar
     # Get rarefaction data
     rarefaction_step_size = None
     rarefaction = None
-    biom = BiomIO.from_json( input_biom )
+    biom = BiomIO.from_json( input_biom, exclude_metadata=("blast_affiliations",) )
     args.rarefaction_ranks.append('ASVs')
     for rank_idx, current_file in enumerate(rarefaction_files):
         rank = args.rarefaction_ranks[rank_idx]
@@ -266,7 +266,8 @@ def write_summary( summary_file, input_biom, tree_count_file, tree_ids_file, rar
                     rarefaction = dict()
                     for sample in samples:
                         rarefaction[sample] = dict()
-                        rarefaction[sample]['nb_asv'] = len([ i for i in biom.get_sample_obs(sample) if i >0 ])
+                        col_idx = biom.find_idx("sample", sample)
+                        rarefaction[sample]['nb_asv'] = sum(1 for row_idx in biom.data.get_row_idx_by_col(col_idx) if biom.data.nb_at(row_idx, col_idx) > 0)
                         rarefaction[sample]['nb_seq'] = biom.get_sample_count( sample )
                 for sample in samples:
                     rarefaction[sample][rank] = list()

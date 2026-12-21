@@ -80,7 +80,7 @@ class Rarefaction(Cmd):
         """
         counts = list()
         # Get the number of sequences by sample
-        biom = BiomIO.from_json( self.in_biom )
+        biom = BiomIO.from_json( self.in_biom, exclude_metadata=("blast_affiliations",) )
         for sample_name in biom.get_samples_names():
             counts.append( biom.get_sample_count(sample_name) )
         del biom
@@ -243,7 +243,7 @@ class RDPAffiliation(Cmd):
                       which("classifier.jar"),
                       "rdp taxonomic affiliation" ,
                       #~ "taskset -c " + self._get_cpu_id() + " java -Xmx" + str(memory) + "g -jar ##PROGRAM## classify -c 0.0 -t " + ref + ".properties -o " + output + " " + query_fasta,
-                      "java -Xmx" + str(memory) + "g -jar ##PROGRAM## classify -c 0.0 -t " + ref + ".properties -o " + output + " " + query_fasta,
+                      "java -Xmx" + str(memory) + "g -XX:ParallelGCThreads=2 -jar ##PROGRAM## classify -c 0.0 -t " + ref + ".properties -o " + output + " " + query_fasta,
                       None)
         self.output = output
 
@@ -432,7 +432,8 @@ def get_bootstrap_distrib( input_biom, bootstrap_tag, multiple_tag ):
     """
     bootstrap_results = dict()
 
-    biom = BiomIO.from_json( input_biom )
+    exclude = ("blast_affiliations",) if multiple_tag is None else None
+    biom = BiomIO.from_json( input_biom, exclude_metadata=exclude )
     for observation in biom.get_observations():
         observation_metadata = observation['metadata']
         bootstrap = None
@@ -473,7 +474,8 @@ def get_alignment_distrib( input_biom, identity_tag, coverage_tag, multiple_tag 
                     [90, 95, { "clstr": 1, "seq": 10 }],
                 ]
     """
-    biom = BiomIO.from_json( input_biom )
+    exclude = ("blast_affiliations",) if multiple_tag is None else None
+    biom = BiomIO.from_json( input_biom, exclude_metadata=exclude )
     aln_results = list()
     aln_results_hash = dict()
     for observation in biom.get_observations():
@@ -539,7 +541,7 @@ def summarise_results( summary_file, biom_file, tree_count_file, tree_ids_file, 
     # Get rarefaction data
     rarefaction_step_size = None
     rarefaction = None
-    biom = BiomIO.from_json( biom_file )
+    biom = BiomIO.from_json( biom_file, exclude_metadata=("blast_affiliations",) )
     rarefaction_ranks.append('ASVs')
     for rank_idx, current_file in enumerate(rarefaction_files):
         rank = rarefaction_ranks[rank_idx]
@@ -552,7 +554,8 @@ def summarise_results( summary_file, biom_file, tree_count_file, tree_ids_file, 
                     rarefaction = dict()
                     for sample in samples:
                         rarefaction[sample] = dict()
-                        rarefaction[sample]['nb_asv'] = len([ i for i in biom.get_sample_obs(sample) if i >0 ])
+                        col_idx = biom.find_idx("sample", sample)
+                        rarefaction[sample]['nb_asv'] = sum(1 for row_idx in biom.data.get_row_idx_by_col(col_idx) if biom.data.nb_at(row_idx, col_idx) > 0)
                         rarefaction[sample]['nb_seq'] = biom.get_sample_count( sample )
                 for sample in samples:
                     rarefaction[sample][rank] = list()
@@ -630,7 +633,7 @@ def get_results( biom_file ):
     }
     samples_results = dict()
 
-    biom = BiomIO.from_json( biom_file )
+    biom = BiomIO.from_json( biom_file, exclude_metadata=("blast_affiliations",) )
     for cluster in biom.get_observations():
         nb_seq = biom.get_observation_count( cluster["id"] )
         global_results["nb_clstr"] += 1
@@ -694,27 +697,45 @@ def process_rdp(input, output, log_file, reference, memory):
     rdp_cmd = RDPAffiliation(reference, input, output, memory)
     rdp_cmd.submit(log_file)
 
+def process_multiple_rdp(inputs, outputs, log_files, reference, memory):
+    for idx in range(len(inputs)):
+        process_rdp(inputs[idx], outputs[idx], log_files[idx], reference, memory)
+
 def rdp_parallel_submission( function, inputs, outputs, logs, cpu_used, reference, memory):
-    processes = [{'process':None, 'inputs':None, 'outputs':None, 'log_files':None} for idx in range(cpu_used)]
+    cpu_used = max(1, min(cpu_used, len(inputs)))
+    if cpu_used == 1:
+        for idx in range(len(inputs)):
+            function(inputs[idx], outputs[idx], logs[idx], reference, memory)
+        return
+    processes = [{'process':None, 'inputs':list(), 'outputs':list(), 'log_files':list()} for _ in range(cpu_used)]
     # Launch processes
     for idx in range(len(inputs)):
         process_idx = idx % cpu_used
-        processes[process_idx]['inputs'] = inputs[idx]
-        processes[process_idx]['outputs'] = outputs[idx]
-        processes[process_idx]['log_files'] = logs[idx]
+        processes[process_idx]['inputs'].append(inputs[idx])
+        processes[process_idx]['outputs'].append(outputs[idx])
+        processes[process_idx]['log_files'].append(logs[idx])
 
-    for current_process in processes:
-        if idx == 0:  # First process is threaded with parent job
-            current_process['process'] = threading.Thread(target=function,
-                                                          args=(current_process['inputs'], current_process['outputs'], current_process['log_files'], reference, memory))
+    thread_error = list()
+    def _thread_runner(proc_inputs, proc_outputs, proc_logs):
+        try:
+            process_multiple_rdp(proc_inputs, proc_outputs, proc_logs, reference, memory)
+        except BaseException as exc:
+            thread_error.append(exc)
+
+    for proc_idx, current_process in enumerate(processes):
+        if proc_idx == 0:  # First process is threaded with parent job
+            current_process['process'] = threading.Thread(target=_thread_runner,
+                                                          args=(current_process['inputs'], current_process['outputs'], current_process['log_files']))
         else:  # Others processes are processed on diffrerent CPU
-            current_process['process'] = multiprocessing.Process(target=function,
+            current_process['process'] = multiprocessing.Process(target=process_multiple_rdp,
                                                                  args=(current_process['inputs'], current_process['outputs'], current_process['log_files'], reference, memory))
         current_process['process'].start()
     # Wait processes end
     for current_process in processes:
         current_process['process'].join()
     # Check processes status
+    if thread_error:
+        raise_exception( Exception("\n\n#ERROR : Error in sub-process execution: " + str(thread_error[0]) + "\n\n"))
     for current_process in processes:
         if issubclass(current_process['process'].__class__, multiprocessing.Process) and current_process['process'].exitcode != 0:
             raise_exception( Exception("\n\n#ERROR : Error in sub-process execution.\n\n"))
@@ -784,7 +805,9 @@ if __name__ == "__main__":
     parser.add_argument('--debug', default=False, action='store_true', help="Keep temporary files to debug program. [Default: %(default)s]")
     
     parser.add_argument('--nb-cpus', type=int, default=1, help="The maximum number of CPUs used. [Default: %(default)s]")
-    parser.add_argument('--java-mem', type=int, default=2, help="Java memory allocation in Go. [Default: %(default)s]")
+    parser.add_argument('--java-mem', type=int, default=2, help="Java memory allocation in Go per RDP JVM process. [Default: %(default)s]")
+    parser.add_argument('--rdp-max-procs', type=int, default=1, help="Maximum number of concurrent RDP JVM processes (each uses --java-mem Go). Set to 0 to scale with floor(nb-cpus/3). [Default: %(default)s]")
+    parser.add_argument('--total-mem', type=int, default=None, help="Optional total memory budget in Go used to cap concurrent RDP JVM processes. [Default: %(default)s]")
     parser.add_argument('--taxonomy-ranks', nargs='*', default=["Domain", "Phylum", "Class", "Order", "Family", "Genus", "Species"], help='The ordered ranks levels present in the reference databank. [Default: %(default)s]' )
     parser.add_argument('--rdp', default=False,  action='store_true',  help="Use RDP classifier to affiliate ASV [Default: %(default)s]")
     
@@ -845,6 +868,13 @@ if __name__ == "__main__":
     # Set default options
     if args.rdp:
         args.bootstrap_tag = "rdp_bootstrap"
+    if args.rdp_max_procs < 0:
+        raise_exception( Exception("\n\n#ERROR : --rdp-max-procs must be >= 0.\n\n"))
+    if args.total_mem is not None:
+        if args.total_mem < 1:
+            raise_exception( Exception("\n\n#ERROR : --total-mem must be >= 1.\n\n"))
+        if args.rdp and args.total_mem < args.java_mem + 1:
+            raise_exception( Exception("\n\n#ERROR : --total-mem (" + str(args.total_mem) + "g) is too small for one RDP JVM with --java-mem " + str(args.java_mem) + "g (requires at least " + str(args.java_mem + 1) + "g including ~1g non-heap overhead).\n\n"))
 
     # Process
     try:
@@ -861,6 +891,7 @@ if __name__ == "__main__":
             # kmer method affiliation
             # RDP
             if args.rdp:
+                Logger.static_write(args.log_file, "RDP concurrency: 1 JVM(s) x -Xmx" + str(args.java_mem) + "g (max aggregate heap: " + str(args.java_mem) + "g)\n\n")
                 rdp_out_list.append( tmpFiles.add(os.path.basename(args.input_fasta) + ".rdp") )
                 process_rdp( args.input_fasta, rdp_out_list[0], args.log_file, args.reference, args.java_mem)
             # alignment method affiliation
@@ -895,10 +926,22 @@ if __name__ == "__main__":
             # kmer method affiliation
             # RDP
             if args.rdp:
-                split_fasta(args.input_fasta, tmpFiles, max(1, int(args.nb_cpus/3)), fasta_rdp_list, args.log_file)
-                rdp_out_list = [tmpFiles.add(os.path.basename(current_fasta) + ".rdp") for current_fasta in fasta_rdp_list]
-                log_rdp_list = [tmpFiles.add(os.path.basename(current_fasta) + "_rdp.log") for current_fasta in fasta_rdp_list]
-                rdp_parallel_submission( process_rdp, fasta_rdp_list, rdp_out_list, log_rdp_list, len(fasta_rdp_list), args.reference, args.java_mem )
+                default_rdp_procs = max(1, int(args.nb_cpus/3))
+                rdp_procs = default_rdp_procs if args.rdp_max_procs == 0 else min(args.rdp_max_procs, args.nb_cpus)
+                if args.total_mem is not None:
+                    # Reserve ~1 GiB per JVM for non-heap overhead (Metaspace, GC, native buffers)
+                    budget_procs = int(args.total_mem // (args.java_mem + 1))
+                    rdp_procs = min(rdp_procs, budget_procs)
+                rdp_procs = max(1, min(rdp_procs, nb_seq))
+                Logger.static_write(args.log_file, "RDP concurrency: " + str(rdp_procs) + " JVM(s) x -Xmx" + str(args.java_mem) + "g (max aggregate heap: " + str(rdp_procs * args.java_mem) + "g)\n\n")
+                if rdp_procs == 1:
+                    rdp_out_list.append( tmpFiles.add(os.path.basename(args.input_fasta) + ".rdp") )
+                    process_rdp( args.input_fasta, rdp_out_list[0], args.log_file, args.reference, args.java_mem )
+                else:
+                    split_fasta(args.input_fasta, tmpFiles, rdp_procs, fasta_rdp_list, args.log_file)
+                    rdp_out_list = [tmpFiles.add(os.path.basename(current_fasta) + ".rdp") for current_fasta in fasta_rdp_list]
+                    log_rdp_list = [tmpFiles.add(os.path.basename(current_fasta) + "_rdp.log") for current_fasta in fasta_rdp_list]
+                    rdp_parallel_submission( process_rdp, fasta_rdp_list, rdp_out_list, log_rdp_list, rdp_procs, args.reference, args.java_mem )
             
             # alignment method affiliation
             # global alignment

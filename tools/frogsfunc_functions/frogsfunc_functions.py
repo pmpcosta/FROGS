@@ -10,6 +10,8 @@ __status__ = 'prod'
 import os
 import sys
 import json
+import shutil
+import tempfile
 import argparse
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -175,16 +177,27 @@ class Tsv2biom(Cmd):
 		return Cmd.get_version(self, 'stdout').strip()
 
 	def parser(self, log_file):
-		f_in = open(self.in_tsv).readlines()
-		f_out = open(self.in_tsv, 'wt')
-		header = f_in[0].strip().split('\t')
-		for i in range(len(header)):
-			if header[i] == "observation_sum":
-				col_to_remove = i
-		for row in f_in:
-			row = row.strip().split('\t')
-			row.pop(col_to_remove)
-			f_out.write("\t".join(row) + "\n")
+		target_dir = os.path.dirname(os.path.abspath(self.in_tsv))
+		tmp_path = None
+		try:
+			with open(self.in_tsv, 'rt') as f_in, tempfile.NamedTemporaryFile(mode='wt', dir=target_dir, prefix=os.path.basename(self.in_tsv) + ".", suffix=".tmp", delete=False) as f_out:
+				tmp_path = f_out.name
+				header_line = f_in.readline()
+				if header_line:
+					header = header_line.strip().split('\t')
+					col_to_remove = header.index("observation_sum")
+					header.pop(col_to_remove)
+					f_out.write("\t".join(header) + "\n")
+					for row in f_in:
+						row = row.strip().split('\t')
+						row.pop(col_to_remove)
+						f_out.write("\t".join(row) + "\n")
+			shutil.copymode(self.in_tsv, tmp_path)
+			os.replace(tmp_path, self.in_tsv)
+		except BaseException:
+			if tmp_path and os.path.exists(tmp_path):
+				os.remove(tmp_path)
+			raise
 
 
 class FormateAbundances(Cmd):
@@ -251,7 +264,7 @@ def asvs_filter(in_biom, nsti_file, min_blast_identity, min_blast_coverage, max_
 	@param blast_coverage: Threshold of minimal blast % coverage between the cluster sequence and its PICRUSt2 reference sequence.
 	@param out_biom: Output biom file without excluded sequences.
 	"""
-	biom = BiomIO.from_json(in_biom)
+	biom = BiomIO.from_json(in_biom, exclude_metadata=("blast_affiliations",))
 	discards = list()
 	excluded_infos = dict()
 	nstis = dict()
@@ -305,7 +318,7 @@ def check_nsti_threshold(max_nsti, in_biom):
 	'''
 	Test if the NSTI threshold specified by the user is less than the minimum NSTI on the dataset.
 	'''
-	biom = BiomIO.from_json(in_biom)
+	biom = BiomIO.from_json(in_biom, exclude_metadata=("blast_affiliations",))
 	min_nsti = None
 	for observation in biom.get_observations():
 		if biom.get_observation_metadata(observation['id'])['NSTI']:
@@ -341,7 +354,7 @@ def count_nb_obs_per_ranks(in_biom):
 		"6" : [],
 	}
 	no_info_obs = ["Multi-affiliation", "unknown species"]
-	biom = BiomIO.from_json(in_biom)
+	biom = BiomIO.from_json(in_biom, exclude_metadata=("blast_affiliations",))
 
 	for observation in biom.get_observations():
 		if biom.has_metadata("blast_taxonomy"):
@@ -371,28 +384,30 @@ def write_summary(in_biom, function_file, nsti_file, excluded, tree_count_file, 
 	number_asv_all = 0
 	number_abundance_all = 0
 
-	biom=BiomIO.from_json(in_biom)
+	biom=BiomIO.from_json(in_biom, exclude_metadata=("blast_affiliations",))
 	for asv in biom.get_observations_names():
 		number_asv_all +=1
 		number_abundance_all += biom.get_observation_count(asv)
-	excluded_clusters = open( excluded ).readlines()
-	if not excluded_clusters[0].startswith('#No excluded ASV'):
-		#[1:] for skip header
-		for asv in excluded_clusters[1:]:
-			summary_info['nb_removed'] +=1
-			summary_info['abundance_removed'] += biom.get_observation_count(asv.strip().split('\t')[0])
+	with open( excluded ) as FH_excl:
+		first_line = FH_excl.readline()
+		if first_line and not first_line.startswith('#No excluded ASV'):
+			for asv in FH_excl:
+				summary_info['nb_removed'] +=1
+				summary_info['abundance_removed'] += biom.get_observation_count(asv.strip().split('\t')[0])
 
 	summary_info['nb_kept'] = number_asv_all - summary_info['nb_removed']
 	summary_info['abundance_kept'] = number_abundance_all - summary_info['abundance_removed']
 
+	samples_set = set(biom.get_samples_names())
+	del biom
 	samples_distrib = dict()
-	FH_nsti = open(nsti_file).readlines()
-	for li in FH_nsti:
-		li = li.strip().split('\t')
-		if li[0] in biom.get_samples_names():
-			samples_distrib[li[0]] = {
-			'mean_nsti' : round(float(li[1]), 3)
-			}
+	with open(nsti_file) as FH_nsti:
+		for li in FH_nsti:
+			li = li.strip().split('\t')
+			if li[0] in samples_set:
+				samples_distrib[li[0]] = {
+				'mean_nsti' : round(float(li[1]), 3)
+				}
 
 	FH_tree_count = open( tree_count_file )
 	newick_tree = FH_tree_count.readline()
@@ -408,23 +423,21 @@ def write_summary(in_biom, function_file, nsti_file, excluded, tree_count_file, 
 	infos_asvs = list()
 	details_categorys =["Function", "Description" ,"Observation_sum"]
 
-	abund = open(function_file).readlines()
-	#Header
-	header = abund[0].strip().split('\t')
-	for sample in header[4:]:
-		details_categorys.append(sample)
+	with open(function_file) as FH_abund:
+		header_line = FH_abund.readline()
+		header = header_line.strip().split('\t')
+		for sample in header[4:]:
+			details_categorys.append(sample)
 
-	for li in abund[1:]:
-		li = li.strip().split('\t')
-		function = li[2]
-		for i in range(len(li[3:])):
-			sample = abund[0].strip().split('\t')[i+3]
-			li[i+2] = round(float(li[i+3]),1)
+		for li in FH_abund:
+			li = li.strip().split('\t')
+			for i in range(len(li[3:])):
+				li[i+2] = round(float(li[i+3]),1)
 
-		infos_asvs.append({
-			'name': li[2],
-			'data': list(map(str,li[3:]))
-			})
+			infos_asvs.append({
+				'name': li[2],
+				'data': list(map(str,li[3:]))
+				})
 	# Construct star_plot about number of different taxonomics ranks retrieved before and after different thresholds.
 	in_taxo_ranks, out_taxo_ranks = count_nb_obs_per_ranks(args.input_biom), count_nb_obs_per_ranks(args.output_biom)
 	starplot_series = {
@@ -608,12 +621,21 @@ if __name__ == "__main__":
 				function_file_sunburst = tmp_function_sunburst
 				to_run = False
 
-			with open(output_fun_copy_number, 'r+') as file:
-				lines = file.readlines()
-				lines[0] = lines[0].replace("sequence", "ASV")
-				file.seek(0)
-				file.writelines(lines)
-				file.truncate()
+			target_dir = os.path.dirname(os.path.abspath(output_fun_copy_number))
+			tmp_copy_number = None
+			try:
+				with open(output_fun_copy_number, 'rt') as src_file, tempfile.NamedTemporaryFile(mode='wt', dir=target_dir, prefix=os.path.basename(output_fun_copy_number) + ".", suffix=".tmp", delete=False) as dst_file:
+					tmp_copy_number = dst_file.name
+					first_line = src_file.readline()
+					if first_line:
+						dst_file.write(first_line.replace("sequence", "ASV"))
+						shutil.copyfileobj(src_file, dst_file)
+				shutil.copymode(output_fun_copy_number, tmp_copy_number)
+				os.replace(tmp_copy_number, output_fun_copy_number)
+			except BaseException:
+				if tmp_copy_number and os.path.exists(tmp_copy_number):
+					os.remove(tmp_copy_number)
+				raise
 
 		tmp_biom = tmp_files.add( 'gene_abundances.biom' )
 		Tsv2biom(tmp_function_sunburst, tmp_biom).submit( args.log_file)

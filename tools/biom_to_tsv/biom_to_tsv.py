@@ -168,5 +168,7 @@ if __name__ == "__main__":
     Biom2tsv( args.output_tsv, args.input_biom, args.header, args.input_fasta ).submit( args.log_file )
     
     biom = BiomIO.from_json( args.input_biom )
-    if biom.has_metadata("blast_affiliations"):
+    has_blast_affiliations = biom.has_metadata("blast_affiliations")
+    del biom
+    if has_blast_affiliations:
         Biom2multiAffi( args.output_multi_affi, args.input_biom, args.header ).submit( args.log_file )

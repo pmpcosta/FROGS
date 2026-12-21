@@ -163,24 +163,8 @@ def write_summary( summary_file, input_biom, output_biom, depth_file ):
     
     
     
-    ## Retrieve IDs to remove
-    # Get initial observation names
-    in_biom = BiomIO.from_json(input_biom)
-    all_clusters_ids = list()
-    for observation_name in in_biom.get_observations_counts():
-        all_clusters_ids.append(str(observation_name[0]))
-    # Get kept observation names
-    out_biom = BiomIO.from_json( output_biom )
-    kept_clusters_ids = list()
-    for observation_name in out_biom.get_observations_counts():
-        kept_clusters_ids.append(str(observation_name[0]))
-    # Difference between inital and kept
-    lost_clusters = [x for x in all_clusters_ids if x not in kept_clusters_ids]
-    
-    
-    
     # Global before filters
-    in_biom = BiomIO.from_json( input_biom )
+    in_biom = BiomIO.from_json( input_biom, exclude_metadata=("blast_affiliations",) )
     for observation_name in in_biom.get_observations_names():
         global_results['nb_clstr_ini'] += 1
         global_results['nb_seq_ini'] += in_biom.get_observation_count( observation_name )
@@ -192,16 +176,38 @@ def write_summary( summary_file, input_biom, output_biom, depth_file ):
             'initial_ab': sum ( in_biom.get_count( observation['id'], sample_name ) for observation in in_biom.get_observations_by_sample(sample_name)),
             'kept_ab':0
         }
-    
+    del in_biom
+
     # Global after filters
-    out_biom = BiomIO.from_json( output_biom )
-    output_biom_test = BiomIO.from_json( output_biom )
+    out_biom = BiomIO.from_json( output_biom, exclude_metadata=("blast_affiliations",) )
     for observation_name in out_biom.get_observations_names():
         global_results['nb_clstr_kept'] += 1
         global_results['nb_seq_kept'] += out_biom.get_observation_count( observation_name )
     for sample_name in out_biom.get_samples_names():
         samples_results[sample_name]['kept'] = sum( 1 for x in out_biom.get_observations_by_sample(sample_name) )
-        samples_results[sample_name]['kept_ab'] = sum ( output_biom_test.get_count( obs['id'], sample_name ) for obs in output_biom_test.get_observations_by_sample(sample_name))
+        samples_results[sample_name]['kept_ab'] = sum ( out_biom.get_count( obs['id'], sample_name ) for obs in out_biom.get_observations_by_sample(sample_name))
+
+    # Get sample data (reuse out_biom instead of reloading)
+    samples_distrib = dict()
+    for sample_name in out_biom.get_samples_names():
+        shared_seq = 0
+        shared_observations = 0
+        own_seq = 0
+        own_observations = 0
+        for observation in out_biom.get_observations_by_sample(sample_name):
+            obs_count_in_spl = out_biom.get_count( observation['id'], sample_name )
+            if obs_count_in_spl != 0 and obs_count_in_spl == out_biom.get_observation_count(observation['id']):
+                own_observations += 1
+                own_seq += obs_count_in_spl
+            else:
+                shared_observations += 1
+                shared_seq += obs_count_in_spl
+        samples_distrib[sample_name] = {
+            'shared_seq': shared_seq,
+            'shared_observations': shared_observations,
+            'own_seq': own_seq,
+            'own_observations': own_observations
+        }
     del out_biom
 
     # Get size distribution data
@@ -215,30 +221,6 @@ def write_summary( summary_file, input_biom, output_biom, depth_file ):
                 clusters_size.append( int(fields[0]) )
                 counts.append( int(fields[1]) )
     FH_depth.close()
-
-    # Get sample data
-    biom = BiomIO.from_json( output_biom )
-    samples_distrib = dict()
-    for sample_name in biom.get_samples_names():
-        shared_seq = 0
-        shared_observations = 0
-        own_seq = 0
-        own_observations = 0
-        for observation in biom.get_observations_by_sample(sample_name):
-            obs_count_in_spl = biom.get_count( observation['id'], sample_name )
-            if obs_count_in_spl != 0 and obs_count_in_spl == biom.get_observation_count(observation['id']):
-                own_observations += 1
-                own_seq += obs_count_in_spl
-            else:
-                shared_observations += 1
-                shared_seq += obs_count_in_spl
-        samples_distrib[sample_name] = {
-            'shared_seq': shared_seq,
-            'shared_observations': shared_observations,
-            'own_seq': own_seq,
-            'own_observations': own_observations
-        }
-    del biom
 
     # Write
     FH_summary_tpl = open( os.path.join(CURRENT_DIR, "itsx_tpl.html") )
