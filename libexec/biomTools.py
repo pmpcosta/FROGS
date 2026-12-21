@@ -26,6 +26,7 @@ __status__ = 'prod'
 import os
 import sys
 import argparse
+from collections import Counter
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 LIB_DIR = os.path.abspath(os.path.join(os.path.dirname(CURRENT_DIR), "lib"))
@@ -68,7 +69,7 @@ def get_tree_with_count( input_biom, compress=False, taxonomy_key="taxonomy" ):
     """
     ordered_samples_names = list()
     tree = Node("root")
-    biom = BiomIO.from_json( input_biom )
+    biom = BiomIO.from_json( input_biom, exclude_metadata=("blast_affiliations",) )
     for sample_name in biom.get_samples_names():
         ordered_samples_names.append( sample_name )
         sample_id = None if not compress else (len(ordered_samples_names)-1)
@@ -206,7 +207,7 @@ def rarefaction( input_biom, interval=10000, ranks=None, taxonomy_key="taxonomy"
     @warning: The taxa with name starting with unknown used as complete new name 'unknown'.
     """
     sample_rarefaction = dict()
-    biom = BiomIO.from_json( input_biom )
+    biom = BiomIO.from_json( input_biom, exclude_metadata=("blast_affiliations",) )
     for current_rank in ranks:
         sample_rarefaction[current_rank] = dict()
     for sample in biom.get_samples_names():
@@ -243,7 +244,7 @@ def rarefaction_asv( input_biom, asv_rank, sample_rarefaction, interval=10000 ):
     @param sample_rarefaction: [dict] Rarefaction data obtained with rarefaction() function.
     @param interval: [int] Size of first sampling.
     """
-    biom = BiomIO.from_json( input_biom )
+    biom = BiomIO.from_json( input_biom, exclude_metadata=("blast_affiliations",) )
     sample_rarefaction[asv_rank] = dict()
     for sample in biom.get_samples_names():
         taxa = dict()
@@ -316,24 +317,25 @@ def observations_depth( input_biom, output_depth ):
                 3<TAB>0<TAB>0.000
                 4<TAB>5<TAB>5.000
     """
-    obs_depth = list()
+    obs_depth = Counter()
+    max_depth = 0
     nb_observ = 0
     # Process depth calculation
-    biom = BiomIO.from_json( input_biom )
+    biom = BiomIO.from_json( input_biom, exclude_metadata=("blast_affiliations",) )
     for observation_id, observation_count in biom.get_observations_counts():
-        while len(obs_depth) <= observation_count:
-            obs_depth.append(0)
-        obs_depth[observation_count] += 1
         if observation_count != 0:
+            obs_depth[observation_count] += 1
+            if observation_count > max_depth:
+                max_depth = observation_count
             nb_observ += 1
     del biom
     # Write output
-    out_fh = open( output_depth, 'w' )
-    out_fh.write( "#Depth\tNb_Observ_concerned\tPrct_Observ_concerned\n" )
-    for depth in range(1, len(obs_depth)):
-        prct = (float(obs_depth[depth])/ nb_observ)*100
-        out_fh.write( str(depth) + "\t" + str(obs_depth[depth]) + "\t" + ("%.3f" % prct) + "\n" )
-    out_fh.close()
+    with open( output_depth, 'w' ) as out_fh:
+        out_fh.write( "#Depth\tNb_Observ_concerned\tPrct_Observ_concerned\n" )
+        for depth in range(1, max_depth + 1):
+            count = obs_depth.get(depth, 0)
+            prct = (float(count)/ nb_observ)*100
+            out_fh.write( str(depth) + "\t" + str(count) + "\t" + ("%.3f" % prct) + "\n" )
 
 
 ####################################################################################################################
@@ -385,7 +387,7 @@ def samples_hclassification( input_biom, output_newick, distance_method, linkage
     nb_samples = None
 
     # Normalisation on count by sample
-    biom = BiomIO.from_json( input_biom )
+    biom = BiomIO.from_json( input_biom, exclude_metadata=("blast_affiliations",) )
     for col_idx, current_sample in enumerate(biom.columns):
         sum_on_sample = biom.data.get_col_sum( col_idx )
         if sum_on_sample < min_count:

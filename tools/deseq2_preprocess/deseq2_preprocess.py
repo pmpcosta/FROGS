@@ -205,8 +205,9 @@ if __name__ == "__main__":
         for line in FH_in:
             sample_metadata_list.add(line.split()[0]) 
 
-        biom = BiomIO.from_json(tmp_function_abundances_biom)
+        biom = BiomIO.from_json(tmp_function_abundances_biom, exclude_metadata=("blast_affiliations",))
         biom_sample_list = set([name for name in biom.get_samples_names()])
+        del biom
         sample_metadata_spec = sample_metadata_list.difference(biom_sample_list) 
         sample_biom_spec = biom_sample_list.difference(sample_metadata_list)
         if len(sample_biom_spec) > 0 :

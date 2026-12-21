@@ -85,7 +85,7 @@ class Rarefaction(Cmd):
         """
         counts = list()
         # Get the number of sequences by sample
-        biom = BiomIO.from_json( self.in_biom )
+        biom = BiomIO.from_json( self.in_biom, exclude_metadata=("blast_affiliations",) )
         for sample_name in biom.get_samples_names():
             counts.append( biom.get_sample_count(sample_name) )
         del biom
@@ -595,7 +595,11 @@ def filter_biom(in_biom_file, impacted_file, output_file, params):
             filter_on_blastCriteria = True
         
         # update blast_affiliation dictionnary and compute blast filtering status : True if all affiliations are removed else False
-        metadata_out = copy.deepcopy(observation['metadata'])
+        metadata_out = dict(observation['metadata'])
+        if 'blast_affiliations' in metadata_out and metadata_out['blast_affiliations'] is not None:
+            metadata_out['blast_affiliations'] = list(metadata_out['blast_affiliations'])
+        if 'comment' in metadata_out and isinstance(metadata_out['comment'], list):
+            metadata_out['comment'] = list(metadata_out['comment'])
         if len(out_blast_affiliations) > 0:
             filter_on_blastCriteria = update_blast_metadata(metadata_out, out_blast_affiliations)
 
@@ -772,10 +776,10 @@ def write_summary( summary_file, input_biom, output_biom, discards, tree_count_f
     @param discards: [dict] By filter the list of the deleted/masked observations.
     """
     
-    # Get rarefaction data
+    # Get rarefaction data (reuse the single in_biom load needed by the summary below)
     rarefaction_step_size = None
     rarefaction = None
-    biom = BiomIO.from_json( input_biom )
+    in_biom = BiomIO.from_json( input_biom )
     rarefaction_ranks.append('ASVs')
     for rank_idx, current_file in enumerate(rarefaction_files):
         rank = rarefaction_ranks[rank_idx]
@@ -788,8 +792,9 @@ def write_summary( summary_file, input_biom, output_biom, discards, tree_count_f
                     rarefaction = dict()
                     for sample in samples:
                         rarefaction[sample] = dict()
-                        rarefaction[sample]['nb_asv'] = len([ i for i in biom.get_sample_obs(sample) if i >0 ])
-                        rarefaction[sample]['nb_seq'] = biom.get_sample_count( sample )
+                        col_idx = in_biom.find_idx("sample", sample)
+                        rarefaction[sample]['nb_asv'] = sum(1 for row_idx in in_biom.data.get_row_idx_by_col(col_idx) if in_biom.data.nb_at(row_idx, col_idx) > 0)
+                        rarefaction[sample]['nb_seq'] = in_biom.get_sample_count( sample )
                 for sample in samples:
                     rarefaction[sample][rank] = list()
             else:
@@ -801,9 +806,6 @@ def write_summary( summary_file, input_biom, output_biom, discards, tree_count_f
                     if fields[idx+1] != "":
                         rarefaction[sample][rank].append( int(fields[idx+1]) )
         FH_rarefaction.close()
-    del biom
-    
-    in_biom = BiomIO.from_json( input_biom )
 
     mode='Removed'
     if params.mask:
@@ -1221,6 +1223,8 @@ if __name__ == '__main__':
 
     if args.delete and (not args.input_fasta or not args.output_fasta):
         raise_exception(Exception("\n\n#ERROR : In deletion mode, you must specify an input and output_fasta file\n\n"))
+
+    del in_biom
 
     # Process
     process( args )

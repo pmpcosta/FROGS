@@ -372,9 +372,9 @@ class SparseData( dict ):
         @param col_idx : [int] The index of the column.
         """
         total = 0
-        for row_idx in list(self.keys()):
-            if col_idx in self[row_idx]:
-                total += self[row_idx][col_idx]
+        for row_counts in self.values():
+            if col_idx in row_counts:
+                total += row_counts[col_idx]
         return total
 
     def get_row_sum( self, row_idx ):
@@ -384,8 +384,8 @@ class SparseData( dict ):
         """
         total = 0
         if row_idx in self:
-            for column_idx in list(self[row_idx].keys()):
-                total += self[row_idx][column_idx]
+            for count in self[row_idx].values():
+                total += count
         return total
 
     def get_row_idx_by_col( self, col_idx ):
@@ -394,8 +394,8 @@ class SparseData( dict ):
                  specidied column.
         @param col_idx: [int] The index of the column.
         """
-        for row_idx in list(self.keys()):
-            if col_idx in self[row_idx]:
+        for row_idx, row_counts in self.items():
+            if col_idx in row_counts:
                 yield row_idx
 
     def get_col_idx_by_row( self, row_idx ):
@@ -439,11 +439,20 @@ class SparseData( dict ):
         @param col_idx : [int] The index of the column.
         @param value : [int] The value to add.
         """
+        if value == 0:
+            return
         if row_idx not in self:
-            self[row_idx] = { col_idx : 0 }
+            self[row_idx] = { col_idx : value }
         elif col_idx not in self[row_idx]:
-            self[row_idx][col_idx] = 0
-        self[row_idx][col_idx] += value
+            self[row_idx][col_idx] = value
+        else:
+            new_val = self[row_idx][col_idx] + value
+            if new_val == 0:
+                del self[row_idx][col_idx]
+                if not self[row_idx]:
+                    del self[row_idx]
+            else:
+                self[row_idx][col_idx] = new_val
 
     def subtract( self, row_idx, col_idx, value ):
         """
@@ -453,7 +462,13 @@ class SparseData( dict ):
         @param value: [int] The value to subtract.
         """
         if row_idx in self and col_idx in self[row_idx] and self[row_idx][col_idx] >= value:
-            self[row_idx][col_idx] -= value
+            new_val = self[row_idx][col_idx] - value
+            if new_val == 0:
+                del self[row_idx][col_idx]
+                if not self[row_idx]:
+                    del self[row_idx]
+            else:
+                self[row_idx][col_idx] = new_val
         else:
             raise Exception( "\n\n#ERROR : '" + str(value) + "' cannot be subtract from row " + str(row_idx) + " column " + str(col_idx) + ".\n\n" ) 
 
@@ -472,6 +487,8 @@ class SparseData( dict ):
         else:
             if row_idx in self and col_idx in self[row_idx] :
                 del self[row_idx][col_idx]
+                if not self[row_idx]:
+                    del self[row_idx]
 
     def random_by_col( self, col_idx ):
         """
@@ -1150,27 +1167,73 @@ class BiomIO:
         return biom
 
     @staticmethod
-    def from_json( path ):
+    def from_json( path, exclude_metadata=None ):
         """
         @summary: Return an object 'Biom' from a biom file.
         @param path: [str] The path of the biom file.
+        @param exclude_metadata: [iterable] Optional observation metadata keys to drop during parsing.
         @return: [Biom] The Biom object.
         """
-        json_data = open( path )
-        python_dict = json.load( json_data )
-        json_data.close()
+        excluded = set(exclude_metadata) if exclude_metadata else None
+        intern = sys.intern
 
-        return Biom( python_dict["id"],
-                     python_dict["format"],
-                     python_dict["format_url"],
-                     python_dict["type"],
-                     python_dict["generated_by"],
-                     python_dict["date"],
-                     python_dict["rows"],
-                     python_dict["columns"],
-                     python_dict["matrix_type"],
-                     python_dict["matrix_element_type"],
-                     python_dict["data"] )
+        def _intern_taxonomy(tax):
+            if isinstance(tax, list) and all(isinstance(t, str) for t in tax):
+                return [intern(t) for t in tax]
+            return tax
+
+        def _object_hook(obj):
+            if excluded and "id" in obj and "metadata" in obj:
+                metadata = obj["metadata"]
+                if isinstance(metadata, dict):
+                    for key in excluded:
+                        metadata.pop(key, None)
+            if "taxonomy" in obj:
+                obj["taxonomy"] = _intern_taxonomy(obj["taxonomy"])
+            if "blast_taxonomy" in obj:
+                obj["blast_taxonomy"] = _intern_taxonomy(obj["blast_taxonomy"])
+            if "rdp_taxonomy" in obj:
+                obj["rdp_taxonomy"] = _intern_taxonomy(obj["rdp_taxonomy"])
+            if "subject" in obj and isinstance(obj["subject"], str):
+                obj["subject"] = intern(obj["subject"])
+            if "evalue" in obj and isinstance(obj["evalue"], str):
+                obj["evalue"] = intern(obj["evalue"])
+            return obj
+
+        with open( path ) as json_data:
+            python_dict = json.load( json_data, object_hook=_object_hook )
+
+        biom_id = python_dict.pop("id")
+        biom_format = python_dict.pop("format")
+        format_url = python_dict.pop("format_url")
+        biom_type = python_dict.pop("type")
+        generated_by = python_dict.pop("generated_by")
+        date = python_dict.pop("date")
+        rows = python_dict.pop("rows")
+        columns = python_dict.pop("columns")
+        matrix_type = python_dict.pop("matrix_type")
+        matrix_element_type = python_dict.pop("matrix_element_type")
+        raw_data = python_dict.pop("data")
+        python_dict.clear()
+
+        if matrix_type == "dense":
+            return Biom( biom_id, biom_format, format_url, biom_type, generated_by,
+                         date, rows, columns, matrix_type, matrix_element_type, raw_data )
+
+        biom = Biom( biom_id, biom_format, format_url, biom_type, generated_by,
+                     date, rows, columns, matrix_type, matrix_element_type, None )
+        sparse_data = biom.data
+        # Reverse in place so popping from the tail preserves original insertion order
+        # and last-entry-wins semantics while shrinking raw_data as SparseData grows.
+        raw_data.reverse()
+        while raw_data:
+            entry = raw_data.pop()
+            row_idx = entry[0]
+            if row_idx not in sparse_data:
+                sparse_data[row_idx] = { entry[1]: entry[2] }
+            else:
+                sparse_data[row_idx][entry[1]] = entry[2]
+        return biom
 
     @staticmethod
     def is_BIOM( path ):
@@ -1189,16 +1252,107 @@ class BiomIO:
         return is_biom
 
     @staticmethod
+    def _write_json_indented( out_fh, obj, base_indent, indent_first_line=True ):
+        text = json.dumps( obj, default=lambda o: o.__dict__, sort_keys=False, indent=2 )
+        if base_indent:
+            prefix = base_indent if indent_first_line else ""
+            out_fh.write( prefix + text.replace("\n", "\n" + base_indent) )
+        else:
+            out_fh.write( text )
+
+    @staticmethod
     def write( path, biom, pretty_print=False ):
         """
-        @summary: Write a biom file from a 'Biom'.
+        @summary: Write a biom file from a 'Biom' using streaming JSON serialization.
         @param path: [str] The path of the biom file.
         @param biom: [Biom] The Biom object to write.
         @param pretty_print: [bool] True if the returned json must be human readable.
         """
-        out_fh = open( path, "w" )
-        out_fh.write( biom.to_json(pretty_print) )
-        out_fh.close()
+        # Preserve exact key order of Biom.to_json(): biom.__dict__ (minus _obs_index) + shape + matrix_type
+        items = [(k, v) for k, v in biom.__dict__.items() if k != "_obs_index"]
+        items.append(("shape", [len(biom.rows), len(biom.columns)]))
+        items.append(("matrix_type", biom.data.get_matrix_type()))
+
+        with open( path, "w" ) as out_fh:
+            if not pretty_print:
+                out_fh.write("{")
+                for idx, (key, val) in enumerate(items):
+                    if idx > 0:
+                        out_fh.write(", ")
+                    out_fh.write(json.dumps(key))
+                    out_fh.write(": ")
+                    if key in ("rows", "columns"):
+                        out_fh.write("[")
+                        for i, elt in enumerate(val):
+                            if i > 0:
+                                out_fh.write(", ")
+                            out_fh.write(json.dumps(elt, default=lambda o: o.__dict__, sort_keys=False))
+                        out_fh.write("]")
+                    elif key == "data":
+                        out_fh.write("[")
+                        if isinstance(val, SparseData):
+                            first = True
+                            for row_idx in sorted(val.keys(), key=int):
+                                row_dict = val[row_idx]
+                                for col_idx in sorted(row_dict.keys()):
+                                    if not first:
+                                        out_fh.write(", ")
+                                    first = False
+                                    out_fh.write("[" + str(row_idx) + ", " + str(col_idx) + ", " + json.dumps(row_dict[col_idx]) + "]")
+                        else:
+                            for i, row in enumerate(val):
+                                if i > 0:
+                                    out_fh.write(", ")
+                                out_fh.write(json.dumps(row, default=lambda o: o.__dict__, sort_keys=False))
+                        out_fh.write("]")
+                    else:
+                        out_fh.write(json.dumps(val, default=lambda o: o.__dict__, sort_keys=False))
+                out_fh.write("}")
+            else:
+                out_fh.write("{\n")
+                for idx, (key, val) in enumerate(items):
+                    if idx > 0:
+                        out_fh.write(",\n")
+                    out_fh.write("  " + json.dumps(key) + ": ")
+                    if key in ("rows", "columns"):
+                        if not val:
+                            out_fh.write("[]")
+                        else:
+                            out_fh.write("[\n")
+                            for i, elt in enumerate(val):
+                                if i > 0:
+                                    out_fh.write(",\n")
+                                BiomIO._write_json_indented(out_fh, elt, "    ")
+                            out_fh.write("\n  ]")
+                    elif key == "data":
+                        if isinstance(val, SparseData):
+                            has_entries = False
+                            for row_idx in sorted(val.keys(), key=int):
+                                row_dict = val[row_idx]
+                                for col_idx in sorted(row_dict.keys()):
+                                    if not has_entries:
+                                        out_fh.write("[\n")
+                                        has_entries = True
+                                    else:
+                                        out_fh.write(",\n")
+                                    out_fh.write("    [\n      " + str(row_idx) + ",\n      " + str(col_idx) + ",\n      " + json.dumps(row_dict[col_idx]) + "\n    ]")
+                            if has_entries:
+                                out_fh.write("\n  ]")
+                            else:
+                                out_fh.write("[]")
+                        else:
+                            if not val:
+                                out_fh.write("[]")
+                            else:
+                                out_fh.write("[\n")
+                                for i, row in enumerate(val):
+                                    if i > 0:
+                                        out_fh.write(",\n")
+                                    BiomIO._write_json_indented(out_fh, row, "    ")
+                                out_fh.write("\n  ]")
+                    else:
+                        BiomIO._write_json_indented(out_fh, val, "  ", indent_first_line=False)
+                out_fh.write("\n}")
 
     @staticmethod
     def write_count_table( path, biom ):

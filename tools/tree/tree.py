@@ -167,7 +167,7 @@ def write_summary( summary_file, fasta_in, align_out, biomfile, treefile):
     list_asv_all=list()
     list_out_tree=[]
 
-    biom=BiomIO.from_json(biomfile)
+    biom=BiomIO.from_json(biomfile, exclude_metadata=("blast_affiliations",))
     treefile = open(treefile, "rt")
     newick = treefile.read().strip()
 
@@ -296,8 +296,10 @@ if __name__ == "__main__":
     try:        
         Logger.static_write(args.log_file, "## Application\nSoftware :" + sys.argv[0] + " (version : " + str(__version__) + ")\nCommand : " + " ".join(sys.argv) + "\n\n")
         nb_seq = get_fasta_nb_seq(args.input_fasta)
-        biom = BiomIO.from_json(args.input_biom)
-        if nb_seq > len(biom.rows):
+        biom = BiomIO.from_json(args.input_biom, exclude_metadata=("blast_affiliations",))
+        nb_biom_rows = len(biom.rows)
+        del biom
+        if nb_seq > nb_biom_rows:
             raise_exception( Exception("\n\n#ERROR : Your fasta input file contains more ASV than your biom file.\n\n"))
         Logger.static_write(args.log_file, "Number of input ASVs sequences: " + str(nb_seq) + "\n\n")
         if nb_seq >10000:

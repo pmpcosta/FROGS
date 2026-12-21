@@ -142,7 +142,8 @@ def process(params):
             biom_out.add_observation( asv_name, observation["metadata"] )
             for sample_name in biom_in.get_samples_names():
                 count = biom_in.get_count(asv_name,sample_name)
-                biom_out.add_count(asv_name, sample_name, count)
+                if count > 0 :
+                    biom_out.add_count(asv_name, sample_name, count)
             aggregated_asv[asv_name] = list()
         # for confident taxonomy
         else:

@@ -256,17 +256,6 @@ def append_results(appended_fasta, appended_log, fasta_out, log_file):
     FH_log.close()
 
 
-def remove_observations( removed_observations, input_biom, output_biom ):
-    """
-    @summary: Removes the specified list of observations.
-    @param removed_observations: [list] The names of the observations to remove.
-    @param input_biom: [str] The path to the input BIOM.
-    @param output_biom: [str] The path to the output BIOM.
-    """
-    biom = BiomIO.from_json( input_biom )
-    biom.remove_observations( removed_observations )
-    BiomIO.write( output_biom, biom )
-
 def write_summary( samples_names, log_remove_global, log_remove_spl, out_file ):
     """
     @summary: Writes the summary file.
@@ -397,9 +386,10 @@ def remove_itsx_biom(preserve, samples, itsx_file, in_fasta_file, in_biom_file, 
             bySample_report[sample['id']]['nb_kept'] += 1
             bySample_report[sample['id']]['kept_abundance'] += sample_count
     
-    # Write final output BIOM
-    out_biom = BiomIO.from_json(in_biom_file)
-    remove_observations( lost_clusters, in_biom_file, out_biom_file )
+    # Write final output BIOM (mutate already-loaded in_biom in place instead of reloading twice)
+    in_biom.remove_observations( lost_clusters )
+    BiomIO.write( out_biom_file, in_biom )
+    del in_biom
 
 def main_process(args):
     try : 
@@ -408,10 +398,9 @@ def main_process(args):
         # set number of process
         nb_seq = get_fasta_nb_seq(args.input_fasta)
         
-        in_biom = BiomIO.from_json( args.input_biom )
-        samples = list()
-        for sample_name in in_biom.get_samples_names():
-            samples.append(sample_name)
+        in_biom = BiomIO.from_json( args.input_biom, exclude_metadata=("blast_affiliations",) )
+        samples = list(in_biom.get_samples_names())
+        del in_biom
         
         if args.nb_cpus == 1 or nb_seq < 10:
             in_fasta = os.path.abspath(args.input_fasta)

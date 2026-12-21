@@ -10,6 +10,8 @@ __status__ = 'prod'
 import os
 import sys
 import json
+import shutil
+import tempfile
 import argparse
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -131,16 +133,27 @@ class Tsv2biom(Cmd):
 		 return Cmd.get_version(self, 'stdout').strip() 
 
 	def parser(self, log_file):
-		f_in = open(self.in_tsv).readlines()
-		f_out = open(self.in_tsv, 'wt')
-		header = f_in[0].strip().split('\t')
-		for i in range(len(header)):
-			if header[i] == "observation_sum":
-				col_to_remove = i
-		for row in f_in:
-			row = row.strip().split('\t')
-			row.pop(col_to_remove)
-			f_out.write("\t".join(row) + "\n")
+		target_dir = os.path.dirname(os.path.abspath(self.in_tsv))
+		tmp_path = None
+		try:
+			with open(self.in_tsv, 'rt') as f_in, tempfile.NamedTemporaryFile(mode='wt', dir=target_dir, prefix=os.path.basename(self.in_tsv) + ".", suffix=".tmp", delete=False) as f_out:
+				tmp_path = f_out.name
+				header_line = f_in.readline()
+				if header_line:
+					header = header_line.strip().split('\t')
+					col_to_remove = header.index("observation_sum")
+					header.pop(col_to_remove)
+					f_out.write("\t".join(header) + "\n")
+					for row in f_in:
+						row = row.strip().split('\t')
+						row.pop(col_to_remove)
+						f_out.write("\t".join(row) + "\n")
+			shutil.copymode(self.in_tsv, tmp_path)
+			os.replace(tmp_path, self.in_tsv)
+		except BaseException:
+			if tmp_path and os.path.exists(tmp_path):
+				os.remove(tmp_path)
+			raise
 
 class FormateAbundances(Cmd):
 	"""
@@ -212,26 +225,21 @@ def formate_input_file(input_file, tmp_tsv):
 	"""
 	@summary: formate gene abundances file in order to use pathways_pipeline.py
 	"""
-	FH_in = open(input_file).readlines()
-	FH_out = open(tmp_tsv, 'wt')
-	header = FH_in[0].strip().split('\t')
-	formatted_col = ['classification', 'observation_sum', 'db_link']
-	to_keep = list()
-	to_write = list()
-	for col_n in range(len(header)):
-		if header[col_n] == "observation_name":
-			header[col_n] = "function"
-		if header[col_n] not in formatted_col:
-			to_write.append(header[col_n])
-			to_keep.append(col_n)
-	FH_out.write('\t'.join(to_write)+'\n')
-	for li in FH_in[1:]:
-		li = li.strip().split('\t')
+	formatted_col = {'classification', 'observation_sum', 'db_link'}
+	with open(input_file, 'rt') as FH_in, open(tmp_tsv, 'wt') as FH_out:
+		header = FH_in.readline().strip().split('\t')
+		to_keep = list()
 		to_write = list()
-		for i in range(len(li)):
-			if i in to_keep:
-				to_write.append(li[i])
+		for col_n, col_name in enumerate(header):
+			if col_name == "observation_name":
+				col_name = "function"
+			if col_name not in formatted_col:
+				to_write.append(col_name)
+				to_keep.append(col_n)
 		FH_out.write('\t'.join(to_write)+'\n')
+		for li in FH_in:
+			li = li.strip().split('\t')
+			FH_out.write('\t'.join(li[i] for i in to_keep if i < len(li))+'\n')
 
 def normalized_abundances_file( strat_file ):
 	"""
@@ -240,25 +248,31 @@ def normalized_abundances_file( strat_file ):
 	 (value)/(sum of the value in that column)*10^6, which gives CPM values
 	 @param strat_file: [str] path to frogsfunc_pathways output abundances file.
 	"""
-	with open(strat_file, 'r') as f:
-		lines = [line.split('\t') for line in f.readlines()]
-	# Get the number of rows and columns in the data
-	num_rows = len(lines)
-	num_cols = len(lines[0])
-	# Calculate the sum of each column and store in a list
-	column_sums = [0] * (num_cols - 3)
-	for i in range(3, num_cols):
-		for j in range(1, num_rows):
-			column_sums[i-3] += float(lines[j][i])
-	# Normalize the values in each column by dividing by the sum and multiplying by 1,000,000
-	for i in range(3, num_cols):
-		for j in range(1, num_rows):
-			lines[j][i] = str(float(lines[j][i]) / column_sums[i-3] * 1000000)
-	# Save the results back to the original file
-	with open(strat_file, 'w') as f:
-		f.write('\t'.join(lines[0]))
-		for line in lines[1:]:
-			f.write('\t'.join(line) + "\n")
+	with open(strat_file, 'rt') as f:
+		header_line = f.readline()
+		num_cols = len(header_line.split('\t'))
+		column_sums = [0.0] * (num_cols - 3)
+		for line in f:
+			parts = line.split('\t')
+			for i in range(3, num_cols):
+				column_sums[i-3] += float(parts[i])
+	target_dir = os.path.dirname(os.path.abspath(strat_file))
+	tmp_path = None
+	try:
+		with open(strat_file, 'rt') as f_in, tempfile.NamedTemporaryFile(mode='wt', dir=target_dir, prefix=os.path.basename(strat_file) + ".", suffix=".tmp", delete=False) as f_out:
+			tmp_path = f_out.name
+			f_out.write(f_in.readline())
+			for line in f_in:
+				parts = line.split('\t')
+				for i in range(3, num_cols):
+					parts[i] = str(float(parts[i]) / column_sums[i-3] * 1000000)
+				f_out.write('\t'.join(parts) + "\n")
+		shutil.copymode(strat_file, tmp_path)
+		os.replace(tmp_path, strat_file)
+	except BaseException:
+		if tmp_path and os.path.exists(tmp_path):
+			os.remove(tmp_path)
+		raise
 
 def write_summary(strat_file, tree_count_file, tree_ids_file, summary_file):
 	"""
@@ -382,13 +396,11 @@ if __name__ == "__main__":
 
 			input_fun_copy = tmp_files.add('function_modified.tsv')
 
-			with open(args.input_fun_copy, 'r+') as file:
-				lines = file.readlines()
-				lines[0] = lines[0].replace("ASV", "sequence")
-				file.seek(0)
-				with open(input_fun_copy, 'w') as new_file:
-					new_file.writelines(lines)
-					new_file.truncate()
+			with open(args.input_fun_copy, 'rt') as src_file, open(input_fun_copy, 'wt') as new_file:
+				first_line = src_file.readline()
+				if first_line:
+					new_file.write(first_line.replace("ASV", "sequence"))
+					shutil.copyfileobj(src_file, new_file)
 			
 			args.input_fun_copy = input_fun_copy
 		##

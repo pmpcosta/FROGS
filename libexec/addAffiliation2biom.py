@@ -82,25 +82,37 @@ def get_tax_consensus( taxonomies ):
         ancestor = consensus[rank]
     return consensus
 
-def get_tax_from_fasta( reference_file ):
+def get_tax_from_fasta( reference_file, needed_subjects=None ):
     """
     @summary: Returns taxonomies by sequence ID from a reference databank.
     @param reference_file: [str] Path to the fasta with taxonomy in sequences descriptions.
+    @param needed_subjects: [set] Optional set of subject IDs to load; skips all other records when provided.
     @return: [dict] The taxonomies by sequence ID.
     @note: Fasta sequence header example : '>ADC62191 Bacteria; Proteobacteria; Gammaproteobacteria; Chromatiales; Chromatiaceae; Allochromatium.; Allochromatium vinosum DSM 180'
     """
+    intern = sys.intern
+    taxonomy_cache = {}
     taxonomy_by_seqid = {}
-    for line in open(reference_file).readlines():
-        if line.startswith('>'):
-            parts = line[1:].strip().split(None, 1)  # Line example : '>ADC62191 Bacteria; Proteobacteria; Gammaproteobacteria; Chromatiales; Chromatiaceae; Allochromatium.; Allochromatium vinosum DSM 180'
-            if parts[1].endswith(';'):
-                parts[1] = parts[1][:-1] # Removes last ';'
-            taxonomy = list()
-            for rank, taxon in enumerate(parts[1].split(";")):
-                taxon_name = taxon.split('[id:')[0].strip() # Removes '[id:XXX]' in taxon name
-                if rank != 0 or taxon_name != "Root": # Skips the taxon named 'Root'.
-                    taxonomy.append(taxon_name)
-            taxonomy_by_seqid[parts[0]] = taxonomy
+    with open(reference_file, "rt") as FH_ref:
+        for line in FH_ref:
+            if line.startswith('>'):
+                parts = line[1:].strip().split(None, 1)  # Line example : '>ADC62191 Bacteria; Proteobacteria; Gammaproteobacteria; Chromatiales; Chromatiaceae; Allochromatium.; Allochromatium vinosum DSM 180'
+                seq_id = parts[0]
+                if needed_subjects is not None and seq_id not in needed_subjects:
+                    continue
+                desc = parts[1]
+                if desc.endswith(';'):
+                    desc = desc[:-1] # Removes last ';'
+                tax_tuple = tuple(
+                    intern(taxon.split('[id:')[0].strip())
+                    for rank, taxon in enumerate(desc.split(";"))
+                    if rank != 0 or taxon.split('[id:')[0].strip() != "Root"
+                )
+                cached = taxonomy_cache.get(tax_tuple)
+                if cached is None:
+                    cached = list(tax_tuple)
+                    taxonomy_cache[tax_tuple] = cached
+                taxonomy_by_seqid[intern(seq_id)] = cached
     return taxonomy_by_seqid
 
 def get_rdp_affi( rdp_files ):
@@ -109,118 +121,101 @@ def get_rdp_affi( rdp_files ):
     @param rdp_files: [list] Path to the RDP result files.
     @return: [dict] The taxonomies and bootstrap by sequence ID.
     """
+    intern = sys.intern
     rdp_annot = dict()
     for current_rdp in rdp_files:
-        FH_rdp = open(current_rdp)
-        for line in FH_rdp:
-            fields = line.strip().split("\t")
-            cluster_id = fields[0]
-            taxonomy = list()
-            bootstraps = list()
-            for idx in range(2, len(fields[2:])):
-                if (2 - idx) % 3 == 0 and fields[idx + 1] != "rootrank":
-                    taxonomy.append(fields[idx].split('[id:')[0].strip())
-                    bootstraps.append(float(fields[idx + 2]))
-            rdp_annot[cluster_id] = dict()
-            rdp_annot[cluster_id]['taxonomy'] = taxonomy
-            rdp_annot[cluster_id]['bootstrap'] = bootstraps
-        FH_rdp.close()
+        with open(current_rdp) as FH_rdp:
+            for line in FH_rdp:
+                fields = line.strip().split("\t")
+                cluster_id = fields[0]
+                taxonomy = list()
+                bootstraps = list()
+                for idx in range(2, len(fields[2:])):
+                    if (2 - idx) % 3 == 0 and fields[idx + 1] != "rootrank":
+                        taxonomy.append(intern(fields[idx].split('[id:')[0].strip()))
+                        bootstraps.append(float(fields[idx + 2]))
+                rdp_annot[cluster_id] = {
+                    'taxonomy': taxonomy,
+                    'bootstrap': bootstraps,
+                }
     return rdp_annot
+
+def _parse_bests_blast_raw( blast_files ):
+    """
+    @summary: Streams BLAST outfmt 6 files, retaining only winning best-score hits per query
+              and collecting the unique winning subject IDs.
+    """
+    intern = sys.intern
+    raw_annot = dict()
+    for current_blast in blast_files:
+        with open(current_blast, "rt") as FH_blast:
+            for line in FH_blast:
+                parts = line.strip().split()
+                query_id = parts[0].split(";")[0]
+                score = float(parts[11])
+                entry = raw_annot.get(query_id)
+                if entry is None or entry['score'] < score:
+                    entry = {
+                        'score': score,
+                        'hits': list(),
+                    }
+                    raw_annot[query_id] = entry
+                if entry['score'] == score:  # select best HSP
+                    subject_id = intern(parts[1])
+                    aln_dict = {
+                        'subject': subject_id,
+                        'taxonomy': None,
+                        'evalue': intern(parts[10]),
+                        'aln_length': int(parts[3]),
+                        'perc_identity': float(parts[2]),
+                        # (end - start + 1) / qlen *100
+                        'perc_query_coverage': (int(parts[7]) - int(parts[6]) + 1) / float(parts[12]) * 100,
+                    }
+                    if len(parts) > 13:
+                        slen = float(parts[13])
+                        if slen == 0:
+                            perc_subject_coverage = 0
+                        else:
+                            perc_subject_coverage = (int(parts[7]) - int(parts[6]) + 1) / slen * 100
+                        aln_dict['perc_subject_coverage'] = perc_subject_coverage
+                    entry['hits'].append(aln_dict)
+    needed_subjects = {
+        hit['subject']
+        for entry in raw_annot.values()
+        for hit in entry['hits']
+    }
+    return raw_annot, needed_subjects
+
+def _attach_taxonomies( raw_annot, taxonomy_by_subject ):
+    """
+    @summary: Attaches reference taxonomies and groups best HSPs by taxonomy in original
+              BLAST encounter order (preserving exact output ordering).
+    """
+    blast_annot = dict()
+    for query_id, entry in raw_annot.items():
+        alignments = dict()
+        for hit in entry['hits']:
+            tax_list = taxonomy_by_subject[hit['subject']]
+            hit['taxonomy'] = tax_list
+            taxonomy = ';'.join(tax_list)
+            if taxonomy not in alignments:
+                alignments[taxonomy] = list()
+            alignments[taxonomy].append(hit)
+        blast_annot[query_id] = {
+            'score': entry['score'],
+            'alignments': alignments,
+        }
+    return blast_annot
 
 def get_bests_blast_affi( blast_files, taxonomy_by_subject ):
     """
     @summary: Returns by query ID the blast metrics for the best HSP(s).
     @param blast_files: [list] Path to the blast 'outfmt 6' result files.
     @param taxonomy_by_subject: [dict] The taxonomies by subject sequence ID.
-    @return: [dict] The blast metrics by sequence ID. Example:
-        [
-            'query_12': [
-                {
-                    "perc_identity": 100.0,
-                    "taxonomy": [
-                        "Bacteria",
-                        "Bacteroidetes",
-                        "Bacteroidia",
-                        "Bacteroidales",
-                        "Bacteroidaceae",
-                        "Bacteroides",
-                        "unknown species"
-                    ],
-                    "evalue": "0.0",
-                    "perc_query_coverage": 100.0,
-                    "subject": "FJ507190.1.1382",
-                    "aln_length": 450
-                },
-                {
-                    "perc_identity": 100.0,
-                    "taxonomy": [
-                    "Bacteria",
-                        "Bacteroidetes",
-                        "Bacteroidia",
-                        "Bacteroidales",
-                        "Bacteroidaceae",
-                        "Bacteroides",
-                        "unknown species"
-                    ],
-                    "evalue": "0.0",
-                    "perc_query_coverage": 100.0,
-                    "subject": "FJ507188.1.1382",
-                    "aln_length": 450
-                },
-            ],
-            'query_15': [
-            ...
-        ]
-
+    @return: [dict] The blast metrics by sequence ID.
     """
-    blast_annot = dict()
-    for current_blast in blast_files:
-        FH_blast = open(current_blast, "rt")
-        for line in FH_blast:
-            parts = line.strip().split()
-            query_id = parts[0].split(";")[0]
-            score = float(parts[11])
-            if query_id not in blast_annot or blast_annot[query_id]['score'] < score:
-                blast_annot[query_id] = {
-                    'score': score,
-                    'alignments': dict(),
-                }
-            if blast_annot[query_id]['score'] == score: # select best HSP
-                # ~ subject_id = parts[1].split("#")[0]  # Subject field : <ID>#<PARTIAL_DESC> # why do not take into account the partial description ?
-                subject_id = parts[1]
-                #store alignment by taxonomy to ordered affiliations by taxonomy and allow ordered output in bio_to_tsv tool
-                taxonomy = ';'.join(taxonomy_by_subject[subject_id])
-                if not taxonomy in blast_annot[query_id]['alignments']:
-                    blast_annot[query_id]['alignments'][taxonomy] = list()
-                try:
-                   slen = float(parts[13])
-                   if slen == 0:
-                       perc_subject_coverage = 0
-                   else:
-                       perc_subject_coverage = (int(parts[7]) - int(parts[6]) + 1) / float(parts[13]) * 100
-                   blast_annot[query_id]['alignments'][taxonomy].append({
-                        'subject': subject_id,
-                        'taxonomy': taxonomy_by_subject[subject_id],
-                        'evalue': parts[10],
-                        'aln_length': int(parts[3]),
-                        'perc_identity': float(parts[2]),
-                         # (end - start + 1) / qlen *100
-                        'perc_query_coverage': (int(parts[7]) - int(parts[6]) + 1) / float(parts[12]) * 100,
-                        'perc_subject_coverage': perc_subject_coverage
-                     })
-                except IndexError:
-                    blast_annot[query_id]['alignments'][taxonomy].append({
-                       'subject': subject_id,
-                       'taxonomy': taxonomy_by_subject[subject_id],
-                       'evalue': parts[10],
-                       'aln_length': int(parts[3]),
-                       'perc_identity': float(parts[2]),
-                        # (end - start + 1) / qlen *100
-                       'perc_query_coverage': (int(parts[7]) - int(parts[6]) + 1) / float(parts[12]) * 100
-                    })
-
-        FH_blast.close()
-    return blast_annot
+    raw_annot, _ = _parse_bests_blast_raw( blast_files )
+    return _attach_taxonomies( raw_annot, taxonomy_by_subject )
 
 def aff_to_metadata(reference_file, biom_in, biom_out, blast_files=None, rdp_files=None):
     """
@@ -231,14 +226,15 @@ def aff_to_metadata(reference_file, biom_in, biom_out, blast_files=None, rdp_fil
     @param blast_files: [list] the list of the path to the blast results in tabular format (outfmt 6 with NCBI Blast+).
     @param rdp_files: [list] the list of path to the RDPClassifier results.
     """
-    # Build an hash with the taxonomy for each gene (key=gene_id ; value=gene_taxonomy)
-    taxonomy_by_reference = get_tax_from_fasta( reference_file )
-
-    # Retrieve blast clusters annotations
+    # Retrieve blast clusters annotations (parse BLAST first so only winning reference taxonomies are loaded)
     cluster_blast_annot = dict()
     if blast_files is not None:
-        cluster_blast_annot = get_bests_blast_affi( blast_files, taxonomy_by_reference )
-    del taxonomy_by_reference
+        raw_blast_annot, needed_subjects = _parse_bests_blast_raw( blast_files )
+        if needed_subjects:
+            taxonomy_by_reference = get_tax_from_fasta( reference_file, needed_subjects )
+            cluster_blast_annot = _attach_taxonomies( raw_blast_annot, taxonomy_by_reference )
+            del taxonomy_by_reference
+        del raw_blast_annot, needed_subjects
 
     # Retrieve rdp clusters annotations
     cluster_rdp_annot = dict()
@@ -253,21 +249,25 @@ def aff_to_metadata(reference_file, biom_in, biom_out, blast_files=None, rdp_fil
         if blast_files is not None:
             blast_taxonomy = list()
             blast_affiliations = list()
-            if cluster_id in cluster_blast_annot: # Current observation has a match
-                blast_taxonomy = get_tax_consensus( [taxonomy.split(';') for taxonomy in cluster_blast_annot[cluster_id]['alignments']] )
-                for taxonomy in  cluster_blast_annot[cluster_id]['alignments']:
-                    blast_affiliations.extend(cluster_blast_annot[cluster_id]['alignments'][taxonomy])
+            blast_entry = cluster_blast_annot.pop(cluster_id, None)
+            if blast_entry is not None: # Current observation has a match
+                alignments = blast_entry['alignments']
+                blast_taxonomy = get_tax_consensus( [taxonomy.split(';') for taxonomy in alignments] )
+                for taxonomy in alignments:
+                    blast_affiliations.extend(alignments[taxonomy])
             biom.add_metadata( cluster_id, "blast_affiliations", blast_affiliations, "observation" )
             biom.add_metadata( cluster_id, "blast_taxonomy", blast_taxonomy, "observation" )
         # RDP
         if rdp_files is not None:
             rdp_taxonomy = list()
             rdp_bootstrap = list()
-            if cluster_id in cluster_rdp_annot:
-                rdp_taxonomy = cluster_rdp_annot[cluster_id]['taxonomy']
-                rdp_bootstrap = cluster_rdp_annot[cluster_id]['bootstrap']
+            rdp_entry = cluster_rdp_annot.pop(cluster_id, None)
+            if rdp_entry is not None:
+                rdp_taxonomy = rdp_entry['taxonomy']
+                rdp_bootstrap = rdp_entry['bootstrap']
             biom.add_metadata(cluster_id, "rdp_taxonomy", rdp_taxonomy, "observation")
             biom.add_metadata(cluster_id, "rdp_bootstrap", rdp_bootstrap, "observation")
+    del cluster_blast_annot, cluster_rdp_annot
     BiomIO.write(biom_out, biom)
 
 

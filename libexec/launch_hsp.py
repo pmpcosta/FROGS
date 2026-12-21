@@ -27,9 +27,6 @@ import os
 import sys
 import argparse
 from subprocess import Popen, PIPE
-import threading
-import multiprocessing
-from multiprocessing import Queue
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 # PATH
@@ -135,33 +132,6 @@ def process_hsp_function(trait, observed_trait_table, in_tree, nb_cpus, hsp_meth
     FH_log.close()
 
 
-def parallel_submission( function, inputs, tree, nb_cpus, hsp_method, outputs, logs, cpu_used):
-    processes = [{'process':None, 'inputs':None, 'tree':tree, 'nb_cpus':nb_cpus, 'hsp_method':hsp_method, 'outputs':None, 'log_files':None} for trait in range(cpu_used)]
-    # Launch processes
-    for trait in range(len(inputs)):
-        process_idx = trait % cpu_used
-        processes[process_idx]['inputs'] = inputs[trait]
-        processes[process_idx]['outputs'] = outputs[trait]
-        processes[process_idx]['log_files'] = logs[trait]
-
-    
-    for current_process in processes:
-        if trait == 0:  # First process is threaded with parent job
-            current_process['process'] = threading.Thread(target=function,
-                                                          args=(current_process['inputs'], None, tree, nb_cpus, hsp_method, current_process['outputs'], current_process['log_files']))
-        else:  # Others processes are processed on diffrerent CPU
-            current_process['process'] = multiprocessing.Process(target=function,
-                                                          args=(current_process['inputs'], None, tree, nb_cpus, hsp_method, current_process['outputs'], current_process['log_files']))
-        current_process['process'].start()
-    # Wait processes end
-    for current_process in processes:
-        current_process['process'].join()
-    # Check processes status
-    for current_process in processes:
-        if issubclass(current_process['process'].__class__, multiprocessing.Process) and current_process['process'].exitcode != 0:
-            raise_exception( Exception("\n\n#ERROR : Error in sub-process execution.\n\n"))
-
-
 def append_results(logs_hsp, log_file):
     """
     """
@@ -264,16 +234,15 @@ if __name__ == "__main__":
                 functions_outputs = [args.output_dir + "/" + trait + "_copynumbers_predicted.tsv" for trait in args.functions]
                 logs_hsp = [tmp_files.add( trait + "_tmp_hsp_function.log") for trait in args.functions]
 
-                if len(args.functions) == 1 or args.nb_cpus == 1:
-                    Logger.static_write(args.log_file, '\n\nRunning ' + " ".join(args.functions) + ' functions prediction.\n')
-                    for i in range(len(args.functions)):
-                        function_cur = args.functions[i]
-                        output_cur = functions_outputs[i]
-                        log_cur = logs_hsp[i]
-                        process_hsp_function(function_cur, args.input_function_table, args.input_tree, args.nb_cpus, args.hsp_method, output_cur, log_cur)
-
-                else:
-                    parallel_submission( process_hsp_function, args.functions, args.input_tree, args.nb_cpus, args.hsp_method, functions_outputs, logs_hsp, len(args.functions) )
+                # Run each functional database sequentially with full -p nb_cpus rather than
+                # spawning len(functions) concurrent hsp.py jobs each using nb_cpus workers
+                # (which multiplies memory and oversubscribes CPUs by len(functions)).
+                Logger.static_write(args.log_file, '\n\nRunning ' + " ".join(args.functions) + ' functions prediction.\n')
+                for i in range(len(args.functions)):
+                    function_cur = args.functions[i]
+                    output_cur = functions_outputs[i]
+                    log_cur = logs_hsp[i]
+                    process_hsp_function(function_cur, args.input_function_table, args.input_tree, args.nb_cpus, args.hsp_method, output_cur, log_cur)
             
             elif args.marker_type in ["ITS", "18S"]:
                 functions_outputs = args.output_dir + "/" + "EC_copynumbers_predicted.tsv"

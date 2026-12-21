@@ -92,52 +92,28 @@ def task_formate_abundances_file( args, hierarchy_tag = "classification"):
 	@param pathways_hierarchy_file: reference file that links every pathways or function ID to its hierarchy levels.
 	"""
 	id_to_hierarchy = {}
-	path_fi = open(args.hierarchy_file)
-	for li in path_fi:
-		if li.startswith('#'):
-			continue
-		li = li.strip().split('\t')
-		hierarchy = "#|#".join(li[:-1])
-		hierarchy = hierarchy.replace(";",",")
-		hierarchy = hierarchy.replace("#|#",";")
-		id_to_hierarchy[li[-1]] = hierarchy
+	with open(args.hierarchy_file) as path_fi:
+		for li in path_fi:
+			if li.startswith('#'):
+				continue
+			li = li.strip().split('\t')
+			hierarchy = "#|#".join(li[:-1])
+			hierarchy = hierarchy.replace(";",",")
+			hierarchy = hierarchy.replace("#|#",";")
+			id_to_hierarchy[li[-1]] = hierarchy
 
-	data = open(args.input_abundances).readlines()
-	new_data = open(args.input_tmp_unstrat, 'wt')
-	sums = list()
-	for row in data:
-		row = row.strip().split('\t')
-		if not row[0] == "db_link":
-			for i in range(len(row[2:])):
-				row[2+i] = float(row[2+i])
-			sums = sum(row[2:])
-			new_data.write("\t".join(row[:2]) + "\t" + str(sums) + "\t" + "\t".join([str(i) for i in row[2:]]) + "\n")
+	with open(args.input_abundances, 'rt') as f_in, open(args.input_tmp_unstrat, 'wt') as new_data:
+		for row in f_in:
+			row = row.strip().split('\t')
+			if not row[0] == "db_link":
+				float_vals = [float(v) for v in row[2:]]
+				sums = sum(float_vals)
+				hierarchy = id_to_hierarchy.get(row[1], "NA")
+				new_data.write(hierarchy + "\t" + "\t".join(row[:2]) + "\t" + str(sums) + "\t" + "\t".join([str(i) for i in float_vals]) + "\n")
+			else:
+				row[1] = "observation_name"
+				new_data.write(hierarchy_tag + "\t" + "\t".join(row[:2]) + "\tobservation_sum\t" + "\t".join(row[2:]) + "\n")
 
-		else:
-			row[1] = "observation_name"
-			new_data.write("\t".join(row[:2]) + "\tobservation_sum\t" + "\t".join(row[2:]) + "\n")
-	new_data.close()
-
-	with open(args.input_tmp_unstrat, 'rt') as f_in:
-		with open(args.input_abundances, 'wt') as f_out:
-			shutil.copyfileobj(f_in, f_out)
-
-	tmp_unstrat = open(args.input_tmp_unstrat, 'wt')
-	FH_in = open(args.input_abundances).readlines()
-
-	header = FH_in[0].strip().split('\t')
-	header.insert(0, hierarchy_tag)
-
-	tmp_unstrat.write("\t".join(header)+"\n")
-	for li in FH_in[1:]:
-		li = li.strip().split('\t')
-		if li[1] in id_to_hierarchy:
-			li.insert(0, id_to_hierarchy[li[1]])
-		else:
-			li.insert(0, "NA")
-		tmp_unstrat.write("\t".join(li)+"\n") 
-
-	tmp_unstrat.close()
 	with open(args.input_tmp_unstrat, 'rt') as f_in:
 		with open(args.input_abundances, 'wt') as f_out:
 			shutil.copyfileobj(f_in, f_out)
@@ -148,29 +124,26 @@ def task_generate_sunburst( args, hierarchy_tag = "classification"):
 	@param input-abundances: function or pathway abundances files.
 	@param input-tmp-sunburst: abundances formatted file (with rounded numbers)
 	'''
-	tmp_sunburst = open(args.input_abundances).readlines()
-	new_tmp_sunburst = open(args.input_tmp_sunburst, 'wt')
-	columns_not_conserved = ['observation_name', 'db_link', hierarchy_tag]
-	to_not_conserve = []
-	header = tmp_sunburst[0].strip().split('\t')
-	for col in range(len(header)):
-		if header[col] in columns_not_conserved:
-			to_not_conserve.append(col)
-		new_tmp_sunburst.write(header[col] + "\t")
-	new_tmp_sunburst.write("\n")
-			
-	for row in tmp_sunburst[1:]:
-		# Keep only values with classifications
-		row = row.strip().split('\t')
-		if row[0] != "NA":
-			for col in range(len(row)):
-				if col not in to_not_conserve:
-					row[col] = int(round(float(row[col]),0))
-					new_tmp_sunburst.write(str(row[col]) + "\t")
-				else:
-					new_tmp_sunburst.write(row[col] + "\t")
-			new_tmp_sunburst.write('\n')
-	new_tmp_sunburst.close()
+	columns_not_conserved = {'observation_name', 'db_link', hierarchy_tag}
+	to_not_conserve = set()
+	with open(args.input_abundances, 'rt') as f_in, open(args.input_tmp_sunburst, 'wt') as new_tmp_sunburst:
+		header = f_in.readline().strip().split('\t')
+		for col, col_name in enumerate(header):
+			if col_name in columns_not_conserved:
+				to_not_conserve.add(col)
+			new_tmp_sunburst.write(col_name + "\t")
+		new_tmp_sunburst.write("\n")
+
+		for line in f_in:
+			# Keep only values with classifications
+			row = line.strip().split('\t')
+			if row[0] != "NA":
+				for col, val in enumerate(row):
+					if col not in to_not_conserve:
+						new_tmp_sunburst.write(str(int(round(float(val), 0))) + "\t")
+					else:
+						new_tmp_sunburst.write(val + "\t")
+				new_tmp_sunburst.write('\n')
 
 def task_parse_metagenome_pipeline( args ):
 	'''
